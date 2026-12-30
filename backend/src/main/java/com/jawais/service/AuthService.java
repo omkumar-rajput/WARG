@@ -41,7 +41,7 @@ public class AuthService {
     }
 
     @Transactional(readOnly = true)
-    public String requestRegistrationOtp(String organizationSlug, String email) {
+    public OtpService.OtpDispatchResult requestRegistrationOtp(String organizationSlug, String email) {
         organizationRepository.findBySlug(organizationSlug)
                 .orElseThrow(() -> new NotFoundException("Organization not found: " + organizationSlug));
 
@@ -50,7 +50,7 @@ public class AuthService {
             throw new ConflictException("An account with this email already exists. Please sign in instead.");
         }
 
-        return otpService.generateAndStore(normalizedEmail);
+        return otpService.generateAndSend(normalizedEmail);
     }
 
     @Transactional

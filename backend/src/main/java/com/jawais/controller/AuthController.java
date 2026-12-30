@@ -27,11 +27,19 @@ public class AuthController {
 
     @PostMapping("/otp/send")
     public Map<String, Object> sendOtp(@Valid @RequestBody SendOtpRequest request) {
-        String code = authService.requestRegistrationOtp(request.organizationSlug(), request.email());
+        var result = authService.requestRegistrationOtp(request.organizationSlug(), request.email());
+        if ("email".equals(result.delivery())) {
+            return Map.of(
+                    "message", "Verification code sent to " + request.email(),
+                    "delivery", "email",
+                    "expiresInSeconds", 300
+            );
+        }
         return Map.of(
-                "message", "Verification code sent to " + request.email(),
+                "message", "Verification code issued (local dev mode)",
+                "delivery", "dev",
                 "expiresInSeconds", 300,
-                "devOtp", code
+                "devOtp", result.devOtp()
         );
     }
 

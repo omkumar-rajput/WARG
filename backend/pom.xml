@@ -41,6 +41,12 @@
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
 
+        <!-- Email OTP delivery via SMTP (e.g., Gmail App Password, zero cost) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
         <!-- Redis (TTL presence heartbeats, and Pub/Sub cross-node fan-out in Phase 6) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

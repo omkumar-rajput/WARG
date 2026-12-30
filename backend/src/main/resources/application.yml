@@ -34,6 +34,22 @@ spring:
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
 
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+app:
+  mail:
+    from: ${MAIL_FROM:${MAIL_USERNAME:noreply@warg.local}}
+
 jwt:
   # Override with a strong random secret in production (at least 32 bytes)
   secret: ${JWT_SECRET:jawais-dev-secret-key-change-in-production-minimum-32-bytes}
