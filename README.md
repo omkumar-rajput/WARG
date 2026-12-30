@@ -1,11 +1,6 @@
-<!-- Custom Repo-Hosted Obsidian & Gold Banner (always loads reliably on GitHub) -->
-<p align="center">
-  <img src="docs/warg-banner.svg" alt="WARG Banner" width="100%" />
-</p>
-
 <div align="center">
 
-<img src="frontend/public/warg-logo.png" alt="WARG Crest Logo" width="128" />
+<img src="frontend/public/warg-logo.png" alt="WARG Crest Logo" width="140" />
 
 <br />
 
