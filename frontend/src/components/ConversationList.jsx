@@ -171,7 +171,7 @@ export default function ConversationList({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-1 truncate text-sm font-bold">
-                        {conv.name}
+                        {conv.name ? conv.name.charAt(0).toUpperCase() + conv.name.slice(1) : ''}
                         {conv.pinned && (
                           <Pin className="h-3 w-3 shrink-0 opacity-50" />
                         )}

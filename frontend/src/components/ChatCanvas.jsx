@@ -212,7 +212,7 @@ export default function ChatCanvas({
           </div>
           <div className="min-w-0">
             <h2 className="flex items-center gap-1 truncate text-[15px] font-semibold">
-              {conversation.name}
+              {conversation.name ? conversation.name.charAt(0).toUpperCase() + conversation.name.slice(1) : ''}
             </h2>
             <p className="truncate text-xs" style={{ color: conversation.typingUsers?.length && showTyping && !isBlocked ? 'var(--accent)' : 'var(--text-secondary)' }}>
               {isBlocked

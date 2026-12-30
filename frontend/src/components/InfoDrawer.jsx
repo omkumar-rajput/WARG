@@ -122,7 +122,9 @@ export default function InfoDrawer({
               <span className="online-pulse absolute bottom-1 right-1 h-4 w-4 rounded-full border-2 border-[#111b21] bg-[#00a884]" />
             )}
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">{conversation.name}</h1>
+          <h1 className="text-2xl font-bold tracking-tight">
+            {conversation.name ? conversation.name.charAt(0).toUpperCase() + conversation.name.slice(1) : ''}
+          </h1>
           {conversation.description && (
             <p className="mt-1.5 max-w-md text-sm" style={{ color: 'var(--text-primary)' }}>
               {conversation.description}
