@@ -217,8 +217,17 @@ export default function App() {
         messages: [],
       }
     })
-    setConversations(mappedConvs)
-    setSelectedId((prev) => prev || mappedConvs[0]?.id || null)
+    // Keep only the first/most-recent conversation entry per DIRECT partner to prevent duplicate sidebar rows
+    const seenDirectPartners = new Set()
+    const dedupedConvs = mappedConvs.filter((conv) => {
+      if (conv.type !== 'DIRECT' || !conv.otherUserId) return true
+      if (seenDirectPartners.has(conv.otherUserId)) return false
+      seenDirectPartners.add(conv.otherUserId)
+      return true
+    })
+
+    setConversations(dedupedConvs)
+    setSelectedId((prev) => prev || dedupedConvs[0]?.id || null)
 
     // Keep Redis presence heartbeat alive + track WebSocket connection state
     api.heartbeat().catch(() => {})
@@ -262,13 +271,41 @@ export default function App() {
       .finally(() => setBooting(false))
   }, [loadWorkspace])
 
-  // Refresh Redis online presence + heartbeat every 10s (updates contacts AND conversation headers)
+  // Helper to mark a specific user online instantaneously (on message/read receipt)
+  const markUserOnlineInstant = useCallback((targetUserId) => {
+    if (!targetUserId) return
+    setOnlineIds((prev) => {
+      if (prev.has(targetUserId)) return prev
+      const next = new Set(prev)
+      next.add(targetUserId)
+      return next
+    })
+    setContacts((prev) =>
+      prev.map((c) => (c.id === targetUserId ? { ...c, online: true, status: 'Online' } : c)),
+    )
+    setConversations((prev) =>
+      prev.map((conv) => {
+        if (conv.type === 'DIRECT' && conv.otherUserId === targetUserId) {
+          return { ...conv, online: true, subtitle: 'Online' }
+        }
+        if ((conv.memberIds || []).includes(targetUserId)) {
+          return { ...conv, online: true }
+        }
+        return conv
+      }),
+    )
+  }, [])
+
+  // Real-time presence sync (heartbeat + pull every 3s, plus instant on tab focus / visibility)
   useEffect(() => {
     if (!user) return
-    const interval = setInterval(async () => {
+    let active = true
+
+    const syncPresence = async () => {
       try {
         await api.heartbeat()
         const onlineList = await api.onlineUsers()
+        if (!active) return
         const onlineSet = new Set(onlineList)
         setOnlineIds(onlineSet)
         setContacts((prev) =>
@@ -291,8 +328,22 @@ export default function App() {
       } catch {
         // Ignore transient network hiccup
       }
-    }, 10000)
-    return () => clearInterval(interval)
+    }
+
+    syncPresence()
+    const interval = setInterval(syncPresence, 3000)
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') syncPresence()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('focus', syncPresence)
+
+    return () => {
+      active = false
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('focus', syncPresence)
+    }
   }, [user])
 
   // Load real message history from Postgres + emit read receipt when opening a chat
@@ -343,12 +394,15 @@ export default function App() {
             return { ...c, messages: [...c.messages, mapped] }
           }),
         )
-        // Immediately send read receipt if message is from someone else and chat is open
-        if (mapped.senderId !== 'me' && client.connected) {
-          client.publish({
-            destination: `/app/conversations/${selectedId}/read`,
-            body: JSON.stringify({ messageId: mapped.id }),
-          })
+        // Immediately mark sender online & send read receipt if message is from someone else
+        if (mapped.senderId !== 'me') {
+          markUserOnlineInstant(mapped.senderId)
+          if (client.connected) {
+            client.publish({
+              destination: `/app/conversations/${selectedId}/read`,
+              body: JSON.stringify({ messageId: mapped.id }),
+            })
+          }
         }
       } catch {
         // Ignore malformed frame
@@ -359,6 +413,7 @@ export default function App() {
       try {
         const evt = JSON.parse(frame.body)
         if (evt.userId === user.id) return
+        markUserOnlineInstant(evt.userId)
         setConversations((prev) =>
           prev.map((c) =>
             c.id === selectedId
