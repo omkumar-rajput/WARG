@@ -367,7 +367,7 @@ export default function ChatCanvas({
                               {/* Invisible inline spacer keeps text from overlapping the corner-pinned timestamp */}
                               <span
                                 aria-hidden="true"
-                                className={`inline-block ${isMe && showReadReceipts ? 'w-[76px]' : 'w-[56px]'} h-[1px]`}
+                                className={`inline-block ${isMe && showReadReceipts ? 'w-[84px]' : 'w-[56px]'} h-[1px]`}
                               />
                             </p>
                           )}
