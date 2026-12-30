@@ -20,7 +20,6 @@ export default function ConversationList({
   mode = 'chats',
   isLive,
   onOpenAuth,
-  readStyle,
 }) {
   const filtered = conversations.filter((c) => {
     if (mode === 'channels' && c.type !== 'GROUP') return false
@@ -190,7 +189,7 @@ export default function ConversationList({
                         ) : (
                           <span className="flex items-center gap-1 truncate">
                             {last?.senderId === 'me' && !last?.deletedForEveryone && (
-                              <ReadStatus status={last.status} style={readStyle} size={15} />
+                              <ReadStatus status={last.status} size={16} />
                             )}
                             <span className="truncate">
                               {last?.deletedForEveryone

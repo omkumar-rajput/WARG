@@ -38,7 +38,6 @@ export default function App() {
   const [wallpaperDim, setWallpaperDim] = useState(0)
   const [bubbleStyle, setBubbleStyle] = useState('glass')
   const [density, setDensity] = useState('cozy')
-  const [readStyle, setReadStyle] = useState(() => localStorage.getItem('jawais_read_style') || 'iris')
   const [prefs, setPrefs] = useState({
     sounds: true,
     desktopAlerts: true,
@@ -89,10 +88,6 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('jawais_wp', wallpaperId)
   }, [wallpaperId])
-
-  useEffect(() => {
-    localStorage.setItem('jawais_read_style', readStyle)
-  }, [readStyle])
 
   useEffect(() => {
     const onKey = (e) => {
@@ -377,7 +372,6 @@ export default function App() {
             mode={activeView}
             isLive={isLive}
             onOpenAuth={() => setAuthOpen(true)}
-            readStyle={readStyle}
           />
           <ChatCanvas
             conversation={selectedConv}
@@ -389,7 +383,6 @@ export default function App() {
             density={density}
             showTyping={prefs.typingIndicator}
             showReadReceipts={prefs.readReceipts}
-            readStyle={readStyle}
             isBlocked={isSelectedBlocked}
             onUnblock={handleToggleBlock}
             onSendMessage={handleSendMessage}
@@ -454,8 +447,6 @@ export default function App() {
           onSetBubbleStyle={setBubbleStyle}
           density={density}
           onSetDensity={setDensity}
-          readStyle={readStyle}
-          onSetReadStyle={setReadStyle}
           prefs={prefs}
           onUpdatePrefs={(patch) => setPrefs((p) => ({ ...p, ...patch }))}
           blockedNames={blockedNames}

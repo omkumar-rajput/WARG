@@ -14,7 +14,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { ACCENT_THEMES, WALLPAPERS } from '../data/mockData'
-import ReadStatus, { READ_STYLES } from './ReadStatus'
+import ReadStatus from './ReadStatus'
 
 function ToggleRow({ checked, onChange, label, desc }) {
   return (
@@ -80,8 +80,6 @@ export default function SettingsView({
   onSetBubbleStyle,
   density,
   onSetDensity,
-  readStyle,
-  onSetReadStyle,
   prefs,
   onUpdatePrefs,
   blockedNames,
@@ -155,8 +153,8 @@ export default function SettingsView({
                 <ToggleRow
                   checked={prefs.readReceipts}
                   onChange={(v) => onUpdatePrefs({ readReceipts: v })}
-                  label="Read status indicator"
-                  desc="Show living read status inside messages"
+                  label="Egg hatch read status"
+                  desc="Egg (sent) → hatching (delivered) → chick (seen)"
                 />
               </div>
 
@@ -265,34 +263,18 @@ export default function SettingsView({
                       </div>
                     </div>
 
-                    {/* Read Indicator Style Selector + Live State Progression */}
-                    <div className="space-y-3 rounded-xl p-3.5" style={{ background: 'var(--bg-surface)' }}>
-                      <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                        Read indicator style
+                    {/* Egg-Hatching Read Status Guide */}
+                    <div className="rounded-xl p-3.5" style={{ background: 'var(--bg-surface)' }}>
+                      <p className="text-xs font-semibold mb-2.5" style={{ color: 'var(--text-secondary)' }}>
+                        Read status progression
                       </p>
-                      <div className="grid grid-cols-3 gap-2">
-                        {READ_STYLES.map((opt) => (
-                          <button
-                            key={opt.id}
-                            onClick={() => onSetReadStyle(opt.id)}
-                            className="flex flex-col items-center gap-1.5 rounded-xl border px-2 py-2.5 text-center transition-colors cursor-pointer"
-                            style={{
-                              background: readStyle === opt.id ? 'rgb(var(--accent-rgb) / 0.14)' : 'var(--bg-pane)',
-                              borderColor: readStyle === opt.id ? 'var(--accent)' : 'var(--border-subtle)',
-                            }}
-                          >
-                            <ReadStatus status="read" style={opt.id} size={18} />
-                            <span className="text-[11px] font-semibold">{opt.name}</span>
-                          </button>
-                        ))}
-                      </div>
                       <div
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-lg px-3 py-2 text-[11px]"
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-lg px-3.5 py-2.5 text-xs font-medium"
                         style={{ background: 'var(--bubble-out)', color: 'var(--bubble-out-ink)' }}
                       >
-                        <span className="flex items-center gap-1.5"><ReadStatus status="sent" style={readStyle} size={16} /> Sent</span>
-                        <span className="flex items-center gap-1.5"><ReadStatus status="delivered" style={readStyle} size={16} /> Delivered</span>
-                        <span className="flex items-center gap-1.5"><ReadStatus status="read" style={readStyle} size={16} /> Seen</span>
+                        <span className="flex items-center gap-2"><ReadStatus status="sent" size={22} /> Sent</span>
+                        <span className="flex items-center gap-2"><ReadStatus status="delivered" size={22} /> Delivered</span>
+                        <span className="flex items-center gap-2"><ReadStatus status="read" size={22} /> Seen</span>
                       </div>
                     </div>
                   </div>
@@ -321,7 +303,7 @@ export default function SettingsView({
                       </div>
                       <div className="flex justify-end">
                         <div className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs" style={{ background: 'var(--bubble-out)', color: 'var(--bubble-out-ink)' }}>
-                          Easy on the eyes <ReadStatus status="read" style={readStyle} size={15} />
+                          Easy on the eyes <ReadStatus status="read" size={18} />
                         </div>
                       </div>
                     </div>

@@ -69,7 +69,6 @@ export default function ChatCanvas({
   density,
   showTyping,
   showReadReceipts,
-  readStyle,
   isBlocked,
   onUnblock,
   onSendMessage,
@@ -353,12 +352,12 @@ export default function ChatCanvas({
                         </>
                       )}
 
-                      {/* Footer: Timestamp + Minimal Living Read Status */}
-                      <div className="mt-1 flex items-center justify-end gap-1.5 font-mono text-[10px] opacity-75">
+                      {/* Footer: Timestamp + Real 3D Egg-Hatching Read Status */}
+                      <div className="mt-1 flex items-center justify-end gap-1.5 font-mono text-[10px] opacity-80">
                         {msg.starred && !isDeleted && <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />}
                         <span>{msg.time}</span>
                         {isMe && !isDeleted && showReadReceipts && (
-                          <ReadStatus status={msg.status} style={readStyle} size={15} />
+                          <ReadStatus status={msg.status} size={18} />
                         )}
                       </div>
                     </div>
