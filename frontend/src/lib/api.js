@@ -33,6 +33,10 @@ export const api = {
     request('/api/organizations', { method: 'POST', body: JSON.stringify({ name, slug }) }),
   sendOtp: (payload) =>
     request('/api/auth/otp/send', { method: 'POST', body: JSON.stringify(payload) }),
+  sendOrgOtp: (payload) =>
+    request('/api/auth/otp/send-org', { method: 'POST', body: JSON.stringify(payload) }),
+  foundWorkspace: (payload) =>
+    request('/api/auth/found-workspace', { method: 'POST', body: JSON.stringify(payload) }),
   register: (payload) =>
     request('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
   login: (payload) =>

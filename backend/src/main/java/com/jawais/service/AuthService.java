@@ -4,6 +4,7 @@ import com.jawais.domain.Organization;
 import com.jawais.domain.Role;
 import com.jawais.domain.User;
 import com.jawais.dto.AuthResponse;
+import com.jawais.dto.FoundWorkspaceRequest;
 import com.jawais.dto.LoginRequest;
 import com.jawais.dto.RegisterRequest;
 import com.jawais.dto.UserResponse;
@@ -38,6 +39,45 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.otpService = otpService;
+    }
+
+    @Transactional(readOnly = true)
+    public OtpService.OtpDispatchResult requestOrgCreationOtp(String organizationSlug, String email) {
+        String normalizedSlug = organizationSlug.trim().toLowerCase();
+        if (organizationRepository.existsBySlug(normalizedSlug)) {
+            throw new ConflictException("Workspace ID already exists: " + normalizedSlug);
+        }
+        String normalizedEmail = email.trim().toLowerCase();
+        if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+            throw new ConflictException("An account with this email already exists. Each person can hold only one account.");
+        }
+        return otpService.generateAndSend(normalizedEmail);
+    }
+
+    @Transactional
+    public AuthResponse foundWorkspace(FoundWorkspaceRequest request) {
+        String normalizedSlug = request.organizationSlug().trim().toLowerCase();
+        String normalizedEmail = request.email().trim().toLowerCase();
+
+        if (organizationRepository.existsBySlug(normalizedSlug)) {
+            throw new ConflictException("Workspace ID already exists: " + normalizedSlug);
+        }
+        if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+            throw new ConflictException("An account with this email already exists. Each person can hold only one account.");
+        }
+
+        // Verify one-time OTP before inserting org + admin atomically in a single transaction
+        otpService.verifyAndConsume(normalizedEmail, request.otp());
+
+        Organization org = organizationRepository.save(
+                new Organization(request.organizationName().trim(), normalizedSlug)
+        );
+        String hash = passwordEncoder.encode(request.password());
+        User admin = userRepository.save(
+                new User(org, request.displayName().trim(), normalizedEmail, hash, Role.ADMIN)
+        );
+
+        return toAuthResponse(admin);
     }
 
     @Transactional(readOnly = true)

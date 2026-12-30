@@ -1,8 +1,10 @@
 package com.jawais.controller;
 
 import com.jawais.dto.AuthResponse;
+import com.jawais.dto.FoundWorkspaceRequest;
 import com.jawais.dto.LoginRequest;
 import com.jawais.dto.RegisterRequest;
+import com.jawais.dto.SendOrgOtpRequest;
 import com.jawais.dto.SendOtpRequest;
 import com.jawais.service.AuthService;
 import jakarta.validation.Valid;
@@ -41,6 +43,30 @@ public class AuthController {
                 "expiresInSeconds", 300,
                 "devOtp", result.devOtp()
         );
+    }
+
+    @PostMapping("/otp/send-org")
+    public Map<String, Object> sendOrgOtp(@Valid @RequestBody SendOrgOtpRequest request) {
+        var result = authService.requestOrgCreationOtp(request.organizationSlug(), request.email());
+        if ("email".equals(result.delivery())) {
+            return Map.of(
+                    "message", "Verification code sent to " + request.email(),
+                    "delivery", "email",
+                    "expiresInSeconds", 300
+            );
+        }
+        return Map.of(
+                "message", "Verification code issued (local dev mode)",
+                "delivery", "dev",
+                "expiresInSeconds", 300,
+                "devOtp", result.devOtp()
+        );
+    }
+
+    @PostMapping("/found-workspace")
+    @ResponseStatus(HttpStatus.CREATED)
+    public AuthResponse foundWorkspace(@Valid @RequestBody FoundWorkspaceRequest request) {
+        return authService.foundWorkspace(request);
     }
 
     @PostMapping("/register")

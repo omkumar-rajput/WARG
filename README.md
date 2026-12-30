@@ -230,18 +230,19 @@ if (StompCommand.CONNECT.equals(accessor.getCommand())) {
 ```mermaid
 flowchart TD
     A["Visitor Opens WARG"] --> B{"New Organization?"}
-    B -- Yes --> C["Create Workspace\n(slug + auto 8-char invite_code)"]
-    C --> D["First User Registers\n(6-Digit Email OTP)"]
-    D --> E["Auto-Assigned: ADMIN"]
+    B -- Yes --> C["Found Workspace Tab\n(org name + slug + founder name/email/password)"]
+    C --> D["POST /api/auth/otp/send-org\n(Rejects duplicate slug or email)"]
+    D --> E["Verify 6-Digit Redis OTP\nPOST /api/auth/found-workspace (Atomic @Transactional)"]
+    E --> F["Creates Org + Founding ADMIN Together\n(Zero unverified/orphan workspaces!)"]
 
-    B -- No --> F["Join Existing Workspace\n(Workspace ID + Email OTP)"]
-    F --> G["Auto-Assigned: MEMBER"]
+    B -- No --> G["Join Existing Workspace\n(Workspace ID + Email OTP)"]
+    G --> H["Auto-Assigned: MEMBER"]
 
-    E --> H["Admin Console"]
-    H --> I["Promote / Demote Roles\n(ADMIN · MODERATOR · MEMBER)"]
-    H --> J["Copy / Rotate Invite Code"]
-    H --> K["Toggle Announcement-Only Channels"]
-    H --> L["Remove Workspace Members"]
+    F --> I["Admin Console"]
+    I --> J["Promote / Demote Roles\n(ADMIN · MODERATOR · MEMBER)"]
+    I --> K["Copy / Rotate Invite Code"]
+    I --> L["Toggle Announcement-Only Channels"]
+    I --> M["Remove Workspace Members"]
 ```
 
 ```mermaid
@@ -285,7 +286,8 @@ sequenceDiagram
 
 | Type | Path | Auth | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/organizations` | Public | Create isolated workspace |
+| `POST` | `/api/auth/otp/send-org` | Public | Verify slug & email unique, send founding OTP |
+| `POST` | `/api/auth/found-workspace` | Public | Atomically verify OTP, create org & founding `ADMIN` |
 | `GET` | `/api/organizations/{slug}` | Public | Lookup workspace metadata |
 | `POST` | `/api/auth/otp/send` | Public | Generate & email 6-digit Redis OTP |
 | `POST` | `/api/auth/register` | Public | Verify OTP, create user & return JWT |

@@ -91,14 +91,15 @@ export default function AuthPage({ onAuthenticated }) {
     setLoading(true)
     try {
       const slug = orgSlug.trim().toLowerCase()
-      const res = await api.sendOtp({
+      const payload = {
         organizationSlug: slug,
         email: email.trim().toLowerCase(),
-      })
+      }
+      const res = mode === 'org' ? await api.sendOrgOtp(payload) : await api.sendOtp(payload)
       setOtpStep(true)
       setResendTimer(30)
       setDevOtpHint(res?.devOtp || '')
-      setNotice(`Verification code issued for ${email.trim().toLowerCase()}.`)
+      setNotice(`Verification code sent to ${email.trim().toLowerCase()}.`)
     } catch (err) {
       setError(err.message || 'Could not send verification code.')
     } finally {
@@ -113,22 +114,7 @@ export default function AuthPage({ onAuthenticated }) {
 
     const slug = orgSlug.trim().toLowerCase()
 
-    if (mode === 'org') {
-      setLoading(true)
-      try {
-        await api.createOrg(orgName.trim(), slug)
-        setNotice(`Workspace "${orgName.trim()}" created. Register your admin account to enter.`)
-        setMode('register')
-        setOtpStep(false)
-      } catch (err) {
-        setError(err.message || 'Could not create workspace.')
-      } finally {
-        setLoading(false)
-      }
-      return
-    }
-
-    if (mode === 'register' && !otpStep) {
+    if ((mode === 'register' || mode === 'org') && !otpStep) {
       await requestOtp()
       return
     }
@@ -136,19 +122,28 @@ export default function AuthPage({ onAuthenticated }) {
     setLoading(true)
     try {
       const res =
-        mode === 'register'
-          ? await api.register({
+        mode === 'org'
+          ? await api.foundWorkspace({
+              organizationName: orgName.trim(),
               organizationSlug: slug,
               displayName: displayName.trim(),
               email: email.trim().toLowerCase(),
               password,
               otp: otp.trim(),
             })
-          : await api.login({
-              organizationSlug: slug,
-              email: email.trim().toLowerCase(),
-              password,
-            })
+          : mode === 'register'
+            ? await api.register({
+                organizationSlug: slug,
+                displayName: displayName.trim(),
+                email: email.trim().toLowerCase(),
+                password,
+                otp: otp.trim(),
+              })
+            : await api.login({
+                organizationSlug: slug,
+                email: email.trim().toLowerCase(),
+                password,
+              })
 
       saveToken(res.accessToken)
       localStorage.setItem('jawais_org_slug', slug)
@@ -271,12 +266,12 @@ export default function AuthPage({ onAuthenticated }) {
             >
               {mode === 'register' && (otpStep ? 'Verify Email' : 'Create Account')}
               {mode === 'login' && 'Enter Workspace'}
-              {mode === 'org' && 'Found Workspace'}
+              {mode === 'org' && (otpStep ? 'Verify Founder' : 'Found Workspace')}
             </h2>
             <p className="mt-1.5 text-xs text-[#8f8b82]">
               {mode === 'register' && (otpStep ? `Enter the 6-digit code sent to ${email}.` : 'Register with your work or institute email.')}
               {mode === 'login' && 'Sign in with your verified credentials.'}
-              {mode === 'org' && 'Establish a new isolated organization.'}
+              {mode === 'org' && (otpStep ? `Verify ${email} to create workspace "${orgName}".` : 'Enter organization & founder details. You become Admin automatically after OTP verification.')}
             </p>
           </div>
 
@@ -313,7 +308,7 @@ export default function AuthPage({ onAuthenticated }) {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <AnimatePresence mode="wait">
-              {mode === 'register' && otpStep ? (
+              {(mode === 'register' || mode === 'org') && otpStep ? (
                 <motion.div
                   key="otp"
                   initial={{ opacity: 0, x: 10 }}
@@ -412,10 +407,10 @@ export default function AuthPage({ onAuthenticated }) {
                     />
                   </div>
 
-                  {mode === 'register' && (
+                  {(mode === 'register' || mode === 'org') && (
                     <div>
                       <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-[0.14em] text-[#8f8b82]">
-                        Full Name
+                        {mode === 'org' ? 'Founder / Admin Full Name' : 'Full Name'}
                       </label>
                       <input
                         required
@@ -431,52 +426,48 @@ export default function AuthPage({ onAuthenticated }) {
                     </div>
                   )}
 
-                  {mode !== 'org' && (
-                    <>
-                      <div>
-                        <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-[0.14em] text-[#8f8b82]">
-                          Email Address
-                        </label>
-                        <input
-                          required
-                          type="email"
-                          autoComplete="email"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder="name@organization.com"
-                          className="w-full border bg-[#13161d] px-3.5 py-2.5 text-sm text-[#f3efe6] placeholder-[#52545c] outline-none transition-colors focus:border-[#c9a96e]"
-                          style={{ borderColor: 'rgba(201,169,110,0.16)', borderRadius: '6px' }}
-                        />
-                      </div>
+                  <div>
+                    <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-[0.14em] text-[#8f8b82]">
+                      Email Address
+                    </label>
+                    <input
+                      required
+                      type="email"
+                      autoComplete="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="name@organization.com"
+                      className="w-full border bg-[#13161d] px-3.5 py-2.5 text-sm text-[#f3efe6] placeholder-[#52545c] outline-none transition-colors focus:border-[#c9a96e]"
+                      style={{ borderColor: 'rgba(201,169,110,0.16)', borderRadius: '6px' }}
+                    />
+                  </div>
 
-                      <div>
-                        <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-[0.14em] text-[#8f8b82]">
-                          Password
-                        </label>
-                        <div className="relative">
-                          <input
-                            required
-                            minLength={8}
-                            type={showPw ? 'text' : 'password'}
-                            autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            placeholder="Minimum 8 characters"
-                            className="w-full border bg-[#13161d] pl-3.5 pr-10 py-2.5 text-sm text-[#f3efe6] placeholder-[#52545c] outline-none transition-colors focus:border-[#c9a96e]"
-                            style={{ borderColor: 'rgba(201,169,110,0.16)', borderRadius: '6px' }}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowPw((s) => !s)}
-                            className="absolute right-3 top-2.5 text-[#6e6c67] hover:text-[#e6d3ad] cursor-pointer"
-                            aria-label="Toggle password visibility"
-                          >
-                            {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                          </button>
-                        </div>
-                      </div>
-                    </>
-                  )}
+                  <div>
+                    <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-[0.14em] text-[#8f8b82]">
+                      Password
+                    </label>
+                    <div className="relative">
+                      <input
+                        required
+                        minLength={8}
+                        type={showPw ? 'text' : 'password'}
+                        autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Minimum 8 characters"
+                        className="w-full border bg-[#13161d] pl-3.5 pr-10 py-2.5 text-sm text-[#f3efe6] placeholder-[#52545c] outline-none transition-colors focus:border-[#c9a96e]"
+                        style={{ borderColor: 'rgba(201,169,110,0.16)', borderRadius: '6px' }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPw((s) => !s)}
+                        className="absolute right-3 top-2.5 text-[#6e6c67] hover:text-[#e6d3ad] cursor-pointer"
+                        aria-label="Toggle password visibility"
+                      >
+                        {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </div>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -495,7 +486,7 @@ export default function AuthPage({ onAuthenticated }) {
 
             <button
               type="submit"
-              disabled={loading || (mode === 'register' && otpStep && otp.length !== 6)}
+              disabled={loading || ((mode === 'register' || mode === 'org') && otpStep && otp.length !== 6)}
               className="mt-2 flex w-full items-center justify-center gap-2 py-3 text-xs font-bold uppercase tracking-[0.2em] text-[#090a0d] transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-45"
               style={{
                 background: 'linear-gradient(135deg, #d7bc83 0%, #b89352 100%)',
@@ -505,13 +496,15 @@ export default function AuthPage({ onAuthenticated }) {
               <span>
                 {loading
                   ? 'Processing...'
-                  : mode === 'register'
+                  : mode === 'org'
                     ? otpStep
-                      ? 'Verify & Enter'
+                      ? 'Verify & Found Workspace'
                       : 'Send Verification OTP'
-                    : mode === 'login'
-                      ? 'Sign In'
-                      : 'Create Workspace'}
+                    : mode === 'register'
+                      ? otpStep
+                        ? 'Verify & Enter'
+                        : 'Send Verification OTP'
+                      : 'Sign In'}
               </span>
               {!loading && <ArrowRight className="h-4 w-4" />}
             </button>

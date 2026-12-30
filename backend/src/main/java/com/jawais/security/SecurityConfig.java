@@ -41,7 +41,7 @@ public class SecurityConfig {
                         })
                 )
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, "/api/organizations").permitAll()
+                        // Workspace creation now requires OTP verification via /api/auth/found-workspace
                         .requestMatchers(HttpMethod.GET, "/api/organizations/*").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
                         // WebSocket upgrade is permitted; JWT is verified in StompJwtChannelInterceptor on STOMP CONNECT
