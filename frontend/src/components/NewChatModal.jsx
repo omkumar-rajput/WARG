@@ -310,8 +310,11 @@ export default function NewChatModal({ onClose, onStartDm, onCreateGroup }) {
                 <input
                   required
                   value={groupName}
-                  onChange={(e) => setGroupName(e.target.value)}
-                  placeholder="e.g. chemistry-doubt-batch"
+                  onChange={(e) => {
+                    const val = e.target.value
+                    setGroupName(val ? val.charAt(0).toUpperCase() + val.slice(1) : '')
+                  }}
+                  placeholder="e.g. Chemistry Doubt Batch"
                   className="w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent)]"
                   style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
                 />

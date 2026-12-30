@@ -110,7 +110,7 @@ export const INITIAL_CONVERSATIONS = [
   {
     id: 'c-physics',
     type: 'GROUP',
-    name: 'physics-batch-a',
+    name: 'Physics Batch A',
     avatar: 'Φ',
     grad: 'from-lime-400 to-cyan-400',
     pinned: true,
@@ -253,7 +253,7 @@ export const INITIAL_CONVERSATIONS = [
   {
     id: 'c-chem',
     type: 'GROUP',
-    name: 'organic-chem-lab',
+    name: 'Organic Chem Lab',
     avatar: 'C₆',
     grad: 'from-rose-400 to-amber-400',
     pinned: false,
@@ -285,7 +285,7 @@ export const INITIAL_CONVERSATIONS = [
   {
     id: 'c-announce',
     type: 'GROUP',
-    name: 'announcements',
+    name: 'Announcements',
     avatar: '📢',
     grad: 'from-cyan-400 to-indigo-500',
     pinned: false,

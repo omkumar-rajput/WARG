@@ -350,13 +350,14 @@ export default function App() {
 
   function handleCreateGroup({ name, description, photoUrl, members }) {
     const id = `c-grp-${Date.now()}`
+    const formattedName = name ? name.charAt(0).toUpperCase() + name.slice(1) : name
     const conv = {
       id,
       type: 'GROUP',
-      name,
+      name: formattedName,
       description,
       photoUrl,
-      avatar: name.slice(0, 2).toUpperCase(),
+      avatar: formattedName.slice(0, 2).toUpperCase(),
       grad: '',
       pinned: false,
       unread: 0,
