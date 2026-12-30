@@ -330,6 +330,13 @@ export default function App() {
     )
   }
 
+  function handleUpdateGroupPhoto(photoUrl) {
+    if (!selectedConv) return
+    setConversations((prev) =>
+      prev.map((c) => (c.id === selectedConv.id ? { ...c, photoUrl } : c)),
+    )
+  }
+
   function handleSelectConversation(id) {
     setSelectedId(id)
     setInfoOpen(false)
@@ -429,6 +436,7 @@ export default function App() {
               onClose={() => setInfoOpen(false)}
               onTogglePin={handleTogglePin}
               onSetMute={handleSetMute}
+              onUpdateGroupPhoto={handleUpdateGroupPhoto}
               wallpaperId={wallpaperId}
               onSelectWallpaper={(id) => {
                 setCustomWallpaperUrl(null)

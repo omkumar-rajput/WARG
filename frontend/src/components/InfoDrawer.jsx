@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   ChevronLeft,
   Pin,
   BellOff,
   Bell,
+  Camera,
   Image as ImageIcon,
   ShieldCheck,
   Users,
@@ -20,6 +21,7 @@ export default function InfoDrawer({
   onClose,
   onTogglePin,
   onSetMute,
+  onUpdateGroupPhoto,
   wallpaperId,
   onSelectWallpaper,
   onClearChat,
@@ -29,6 +31,19 @@ export default function InfoDrawer({
   onToggleBlock,
 }) {
   const [muteMenuOpen, setMuteMenuOpen] = useState(false)
+  const photoRef = useRef(null)
+  const isGroupAdmin =
+    conversation.type === 'GROUP' &&
+    Boolean(conversation.members?.some((m) => m.id === 'me' && m.role === 'ADMIN'))
+
+  function handleGroupPhotoChange(e) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => onUpdateGroupPhoto?.(reader.result)
+    reader.readAsDataURL(file)
+    e.target.value = ''
+  }
   const isMuted = Boolean(
     conversation.mutedUntil === 'always' ||
       (typeof conversation.mutedUntil === 'number' && conversation.mutedUntil > Date.now()),
@@ -84,7 +99,28 @@ export default function InfoDrawer({
                 conversation.avatar
               )}
             </div>
-            {conversation.online && !isBlocked && (
+            {isGroupAdmin && (
+              <>
+                <input
+                  ref={photoRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleGroupPhotoChange}
+                />
+                <button
+                  type="button"
+                  onClick={() => photoRef.current?.click()}
+                  title="Update group photo (Admin)"
+                  aria-label="Update group photo"
+                  className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full border-2 border-[#111b21] shadow-md cursor-pointer hover:opacity-90"
+                  style={{ background: 'var(--accent)', color: '#fff' }}
+                >
+                  <Camera className="h-4 w-4" />
+                </button>
+              </>
+            )}
+            {conversation.online && !isBlocked && !isGroupAdmin && (
               <span className="online-pulse absolute bottom-1 right-1 h-4 w-4 rounded-full border-2 border-[#111b21] bg-[#00a884]" />
             )}
           </div>
