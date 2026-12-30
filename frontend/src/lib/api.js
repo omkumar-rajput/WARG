@@ -1,6 +1,7 @@
 import { Client } from '@stomp/stompjs'
 
 const TOKEN_KEY = 'jawais_token'
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 
 export function getSavedToken() {
   return localStorage.getItem(TOKEN_KEY)
@@ -18,7 +19,7 @@ async function request(path, options = {}) {
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...options.headers,
   }
-  const res = await fetch(path, { ...options, headers })
+  const res = await fetch(`${API_BASE}${path}`, { ...options, headers })
   const text = await res.text()
   const data = text ? JSON.parse(text) : null
   if (!res.ok) {
@@ -67,8 +68,9 @@ export const api = {
 }
 
 export function createStompClient(token, onConnect, onError) {
+  const explicitWs = import.meta.env.VITE_WS_URL
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const brokerURL = `${protocol}//${window.location.host}/ws`
+  const brokerURL = explicitWs || `${protocol}//${window.location.host}/ws`
   const client = new Client({
     brokerURL,
     connectHeaders: { Authorization: `Bearer ${token}` },
