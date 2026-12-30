@@ -99,9 +99,21 @@ html.light.warg-theme {
   --status-read: #0284c7;
 }
 
-html.warg-theme h1 {
+html.warg-theme,
+html.warg-theme body,
+html.warg-theme #root,
+html.warg-theme button,
+html.warg-theme input,
+html.warg-theme textarea,
+html.warg-theme h1,
+html.warg-theme h2,
+html.warg-theme h3,
+html.warg-theme h4 {
   font-family: 'Cinzel', Georgia, serif;
-  letter-spacing: 0.04em;
+}
+
+html.warg-theme .font-mono {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
 }
 
 * {
