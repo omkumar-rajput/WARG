@@ -1,0 +1,147 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+:root {
+  --accent: #a3e635;
+  --accent-rgb: 163 230 53;
+  --accent-ink: #0a0c0e;
+
+  --bg-app: #09090b;
+  --bg-rail: rgba(14, 14, 18, 0.88);
+  --bg-pane: rgba(17, 17, 22, 0.82);
+  --bg-surface: rgba(255, 255, 255, 0.045);
+  --bg-surface-hover: rgba(255, 255, 255, 0.08);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+  --bubble-in: rgba(26, 26, 33, 0.86);
+  --bubble-in-border: rgba(255, 255, 255, 0.08);
+}
+
+html.light {
+  --bg-app: #f6f5f2;
+  --bg-rail: rgba(255, 255, 255, 0.9);
+  --bg-pane: rgba(252, 251, 249, 0.86);
+  --bg-surface: rgba(15, 23, 42, 0.045);
+  --bg-surface-hover: rgba(15, 23, 42, 0.08);
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.14);
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --text-muted: #6b7280;
+  --bubble-in: rgba(255, 255, 255, 0.92);
+  --bubble-in-border: rgba(15, 23, 42, 0.09);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans);
+  background: var(--bg-app);
+  color: var(--text-primary);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.accent-glow {
+  box-shadow: 0 0 24px rgb(var(--accent-rgb) / 0.35), 0 8px 20px rgba(0, 0, 0, 0.2);
+}
+
+.online-pulse {
+  box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7);
+  animation: pulse-ring 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}
+
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.65); }
+  70% { box-shadow: 0 0 0 6px rgba(52, 211, 153, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+}
+
+@keyframes mesh-shift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+.wallpaper-animated {
+  background-size: 200% 200%;
+  animation: mesh-shift 16s ease infinite;
+}
+
+.wallpaper-dots {
+  background-image: radial-gradient(rgba(161, 161, 170, 0.22) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.wallpaper-grid {
+  background-image:
+    linear-gradient(rgba(161, 161, 170, 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(161, 161, 170, 0.1) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--bg-surface) 25%,
+    var(--bg-surface-hover) 50%,
+    var(--bg-surface) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite linear;
+}
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Custom thin scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(161, 161, 170, 0.25);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(161, 161, 170, 0.45);
+}
+
+/* Custom range slider */
+input[type="range"].jawais-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-surface-hover);
+  outline: none;
+}
+input[type="range"].jawais-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+  box-shadow: 0 0 12px rgb(var(--accent-rgb) / 0.6);
+  border: 2px solid #09090b;
+}

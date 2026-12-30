@@ -1,0 +1,67 @@
+import { Client } from '@stomp/stompjs'
+
+const TOKEN_KEY = 'jawais_token'
+
+export function getSavedToken() {
+  return localStorage.getItem(TOKEN_KEY)
+}
+
+export function saveToken(token) {
+  if (token) localStorage.setItem(TOKEN_KEY, token)
+  else localStorage.removeItem(TOKEN_KEY)
+}
+
+async function request(path, options = {}) {
+  const token = getSavedToken()
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...options.headers,
+  }
+  const res = await fetch(path, { ...options, headers })
+  const text = await res.text()
+  const data = text ? JSON.parse(text) : null
+  if (!res.ok) {
+    throw new Error(data?.error || `Request failed (${res.status})`)
+  }
+  return data
+}
+
+export const api = {
+  createOrg: (name, slug) =>
+    request('/api/organizations', { method: 'POST', body: JSON.stringify({ name, slug }) }),
+  register: (payload) =>
+    request('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
+  login: (payload) =>
+    request('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
+  me: () => request('/api/users/me'),
+  listUsers: () => request('/api/users'),
+  listConversations: () => request('/api/conversations'),
+  createConversation: (payload) =>
+    request('/api/conversations', { method: 'POST', body: JSON.stringify(payload) }),
+  getMessages: (conversationId, cursor = null, limit = 30) => {
+    const params = new URLSearchParams({ limit: String(limit) })
+    if (cursor) params.set('cursor', cursor)
+    return request(`/api/conversations/${conversationId}/messages?${params}`)
+  },
+  sendMessage: (conversationId, content) =>
+    request(`/api/conversations/${conversationId}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ content }),
+    }),
+  heartbeat: () => request('/api/presence/heartbeat', { method: 'POST' }),
+  onlineUsers: () => request('/api/presence/online'),
+}
+
+export function createStompClient(token, onConnect, onError) {
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+  const brokerURL = `${protocol}//${window.location.host}/ws`
+  const client = new Client({
+    brokerURL,
+    connectHeaders: { Authorization: `Bearer ${token}` },
+    reconnectDelay: 4000,
+    onConnect,
+    onStompError: (frame) => onError?.(frame.headers?.message || 'STOMP error'),
+  })
+  return client
+}
