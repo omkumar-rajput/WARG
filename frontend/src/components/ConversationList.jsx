@@ -10,6 +10,7 @@ const TABS = [
 
 export default function ConversationList({
   conversations,
+  drafts = {},
   selectedId,
   onSelect,
   search,
@@ -179,7 +180,12 @@ export default function ConversationList({
 
                     <div className="mt-1 flex items-center justify-between gap-2">
                       <p className="truncate text-xs" style={{ color: conv.typingUsers?.length ? 'var(--accent)' : 'var(--text-secondary)' }}>
-                        {conv.typingUsers?.length ? (
+                        {!active && drafts[conv.id]?.trim() ? (
+                          <span className="truncate">
+                            <span className="font-semibold" style={{ color: 'var(--accent)' }}>Draft: </span>
+                            {drafts[conv.id]}
+                          </span>
+                        ) : conv.typingUsers?.length ? (
                           <span className="font-semibold">
                             {conv.typingUsers[0]} is typing...
                           </span>

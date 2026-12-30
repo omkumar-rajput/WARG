@@ -69,6 +69,8 @@ function VoiceCard({ duration }) {
 
 export default function ChatCanvas({
   conversation,
+  draftValue = '',
+  onDraftChange,
   wallpaper,
   wallpaperBlur,
   wallpaperDim,
@@ -95,7 +97,11 @@ export default function ChatCanvas({
   onToggleBlock,
   onOpenWallpaperSettings,
 }) {
-  const [draft, setDraft] = useState('')
+  const draft = draftValue
+  const setDraft = (next) => {
+    const value = typeof next === 'function' ? next(draftValue) : next
+    onDraftChange?.(value)
+  }
   const [replyTo, setReplyTo] = useState(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [hoveredMsg, setHoveredMsg] = useState(null)

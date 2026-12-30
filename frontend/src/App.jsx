@@ -68,6 +68,13 @@ export default function App() {
 
   const [conversations, setConversations] = useState([])
   const [selectedId, setSelectedId] = useState(null)
+  const [drafts, setDrafts] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('warg_drafts') || '{}')
+    } catch {
+      return {}
+    }
+  })
   const [blockedNames, setBlockedNames] = useState([])
   const [search, setSearch] = useState('')
   const [tab, setTab] = useState('all')
@@ -116,6 +123,22 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('jawais_wp', wallpaperId)
   }, [wallpaperId])
+
+  useEffect(() => {
+    localStorage.setItem('warg_drafts', JSON.stringify(drafts))
+  }, [drafts])
+
+  const handleDraftChange = useCallback((convId, value) => {
+    setDrafts((prev) => {
+      if (!value) {
+        if (!(convId in prev)) return prev
+        const next = { ...prev }
+        delete next[convId]
+        return next
+      }
+      return { ...prev, [convId]: value }
+    })
+  }, [])
 
   useEffect(() => {
     const onKey = (e) => {
@@ -328,6 +351,7 @@ export default function App() {
 
   async function handleSendMessage(content) {
     if (!selectedConv || !user) return
+    handleDraftChange(selectedConv.id, '')
     try {
       const saved = await api.sendMessage(selectedConv.id, content)
       const mapped = mapMessageFromApi(saved, user.id)
@@ -567,6 +591,7 @@ export default function App() {
         <>
           <ConversationList
             conversations={conversations}
+            drafts={drafts}
             selectedId={selectedId}
             onSelect={handleSelectConversation}
             search={search}
@@ -599,6 +624,8 @@ export default function App() {
           ) : (
             <ChatCanvas
               conversation={selectedConv}
+              draftValue={selectedConv ? drafts[selectedConv.id] || '' : ''}
+              onDraftChange={(val) => selectedConv && handleDraftChange(selectedConv.id, val)}
               wallpaper={activeWallpaper}
               wallpaperBlur={wallpaperBlur}
               wallpaperDim={wallpaperDim}
