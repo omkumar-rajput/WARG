@@ -290,7 +290,7 @@ export default function ChatCanvas({
 
                     {/* Bubble */}
                     <div
-                      className={`${bubbleRadius} ${bubblePad} border shadow-sm transition-all ${isMe ? 'rounded-tr-sm' : 'rounded-tl-sm'}`}
+                      className={`relative ${bubbleRadius} ${bubblePad} border shadow-sm transition-all ${isMe ? 'rounded-tr-sm' : 'rounded-tl-sm'}`}
                       style={
                         isMe
                           ? {
@@ -364,30 +364,30 @@ export default function ChatCanvas({
                           {msg.kind !== 'gif' && (
                             <p className="whitespace-pre-wrap leading-relaxed pb-[2px]">
                               <span>{msg.content}</span>
+                              {/* Invisible inline spacer keeps text from overlapping the corner-pinned timestamp */}
                               <span
-                                className="relative top-[5px] float-right ml-2.5 mt-[3px] inline-flex items-center gap-1 whitespace-nowrap font-mono text-[10px] leading-none opacity-70 select-none"
-                              >
-                                {msg.starred && <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />}
-                                <span>{msg.time}</span>
-                                {isMe && showReadReceipts && <ReadStatus status={msg.status} size={14} />}
-                              </span>
+                                aria-hidden="true"
+                                className={`inline-block ${isMe && showReadReceipts ? 'w-[76px]' : 'w-[56px]'} h-[1px]`}
+                              />
                             </p>
                           )}
 
-                          {msg.kind === 'gif' && (
-                            <div className="mt-1 flex items-center justify-end gap-1 whitespace-nowrap font-mono text-[10px] leading-none opacity-75 select-none">
-                              {msg.starred && <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />}
-                              <span>{msg.time}</span>
-                              {isMe && showReadReceipts && <ReadStatus status={msg.status} size={14} />}
-                            </div>
-                          )}
+                          {msg.kind === 'gif' && <div className="h-3.5" />}
+
+                          <span
+                            className="absolute bottom-[3px] right-[8px] inline-flex items-center gap-1 whitespace-nowrap font-mono text-[10px] leading-none opacity-70 select-none pointer-events-none"
+                          >
+                            {msg.starred && <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />}
+                            <span>{msg.time}</span>
+                            {isMe && showReadReceipts && <ReadStatus status={msg.status} size={14} />}
+                          </span>
                         </>
                       )}
 
                       {isDeleted && (
-                        <div className="mt-0.5 flex items-center justify-end gap-1 whitespace-nowrap font-mono text-[10px] leading-none opacity-65 select-none">
+                        <span className="absolute bottom-[3px] right-[8px] inline-flex items-center gap-1 whitespace-nowrap font-mono text-[10px] leading-none opacity-65 select-none pointer-events-none">
                           <span>{msg.time}</span>
-                        </div>
+                        </span>
                       )}
                     </div>
 
