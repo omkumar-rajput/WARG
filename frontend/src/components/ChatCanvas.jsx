@@ -7,6 +7,7 @@ import {
   Mic,
   Play,
   Pause,
+  Info,
   Reply,
   Star,
   Trash2,
@@ -17,6 +18,14 @@ import {
   Image as ImageIcon,
   Hash,
   Ban,
+  MoreVertical,
+  Search,
+  Pin,
+  BellOff,
+  Bell,
+  Eraser,
+  Download,
+  LogOut,
 } from 'lucide-react'
 import { QUICK_EMOJIS } from '../data/mockData'
 import EmojiGifPicker from './EmojiGifPicker'
@@ -78,7 +87,12 @@ export default function ChatCanvas({
   onToggleStar,
   onDeleteMessage,
   onToggleInfo,
-  infoOpen,
+  onTogglePin,
+  onSetMute,
+  onClearChat,
+  onDeleteChat,
+  onExitGroup,
+  onToggleBlock,
   onOpenWallpaperSettings,
 }) {
   const [draft, setDraft] = useState('')
@@ -86,8 +100,32 @@ export default function ChatCanvas({
   const [pickerOpen, setPickerOpen] = useState(false)
   const [hoveredMsg, setHoveredMsg] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [muteSubmenu, setMuteSubmenu] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
   const fileRef = useRef(null)
   const endRef = useRef(null)
+
+  const isMuted = Boolean(
+    conversation?.mutedUntil === 'always' ||
+      (typeof conversation?.mutedUntil === 'number' && conversation.mutedUntil > Date.now()),
+  )
+
+  function handleExportChat() {
+    if (!conversation) return
+    const lines = conversation.messages.map(
+      (m) => `[${m.time}] ${m.senderName}: ${m.deletedForEveryone ? '(deleted)' : m.content}`,
+    )
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${conversation.name.replace(/\s+/g, '_')}_chat.txt`
+    a.click()
+    URL.revokeObjectURL(url)
+    setMenuOpen(false)
+  }
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -187,31 +225,223 @@ export default function ChatCanvas({
           </div>
         </button>
 
-        <div className="flex items-center gap-1">
-          <button
-            onClick={onOpenWallpaperSettings}
-            title="Wallpaper & Appearance"
-            className="flex h-9 w-9 items-center justify-center rounded-xl hover:bg-white/10 cursor-pointer"
-            style={{ color: 'var(--text-secondary)' }}
-          >
-            <ImageIcon className="h-4.5 w-4.5" />
-          </button>
+        <div className="relative flex items-center gap-1">
           <button
             title="Voice call"
-            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl hover:bg-white/10 cursor-pointer"
+            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
             style={{ color: 'var(--text-secondary)' }}
           >
             <Phone className="h-4.5 w-4.5" />
           </button>
           <button
             title="Video call"
-            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl hover:bg-white/10 cursor-pointer"
+            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
             style={{ color: 'var(--text-secondary)' }}
           >
             <Video className="h-4.5 w-4.5" />
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMenuOpen((o) => !o)
+              setMuteSubmenu(false)
+            }}
+            title="More options"
+            aria-label="More chat options"
+            className="flex h-9 w-9 items-center justify-center rounded-xl hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+            style={{ color: menuOpen ? 'var(--accent)' : 'var(--text-secondary)' }}
+          >
+            <MoreVertical className="h-4.5 w-4.5" />
+          </button>
+
+          {/* 3-Dot Chat Menu */}
+          <AnimatePresence>
+            {menuOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: 6, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 4, scale: 0.95 }}
+                transition={{ duration: 0.14 }}
+                className="absolute right-0 top-11 z-40 w-56 rounded-2xl border p-1.5 shadow-2xl backdrop-blur-2xl"
+                style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-strong)' }}
+              >
+                <button
+                  onClick={() => {
+                    onToggleInfo()
+                    setMenuOpen(false)
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                >
+                  <Info className="h-3.5 w-3.5 opacity-70" />
+                  {conversation.type === 'GROUP' ? 'Group info' : 'Contact info'}
+                </button>
+                <button
+                  onClick={() => {
+                    setSearchOpen((s) => !s)
+                    setMenuOpen(false)
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                >
+                  <Search className="h-3.5 w-3.5 opacity-70" />
+                  Search in chat
+                </button>
+                <button
+                  onClick={() => {
+                    onOpenWallpaperSettings()
+                    setMenuOpen(false)
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                >
+                  <ImageIcon className="h-3.5 w-3.5 opacity-70" />
+                  Chat wallpaper
+                </button>
+                <button
+                  onClick={() => {
+                    onTogglePin()
+                    setMenuOpen(false)
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                >
+                  <Pin className="h-3.5 w-3.5 opacity-70" />
+                  {conversation.pinned ? 'Unpin chat' : 'Pin chat'}
+                </button>
+
+                {/* Mute submenu */}
+                {isMuted ? (
+                  <button
+                    onClick={() => {
+                      onSetMute(null)
+                      setMenuOpen(false)
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                  >
+                    <Bell className="h-3.5 w-3.5 opacity-70" />
+                    Unmute notifications
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      onClick={() => setMuteSubmenu((m) => !m)}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                    >
+                      <BellOff className="h-3.5 w-3.5 opacity-70" />
+                      Mute notifications
+                    </button>
+                    {muteSubmenu && (
+                      <div className="ml-6 space-y-0.5 pb-1">
+                        {[
+                          { id: '1h', label: '1 hour' },
+                          { id: '8h', label: '8 hours' },
+                          { id: 'always', label: 'Until I change it' },
+                        ].map((opt) => (
+                          <button
+                            key={opt.id}
+                            onClick={() => {
+                              onSetMute(opt.id)
+                              setMenuOpen(false)
+                              setMuteSubmenu(false)
+                            }}
+                            className="flex w-full rounded-lg px-2.5 py-1.5 text-left text-[11px] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                            style={{ color: 'var(--text-secondary)' }}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+
+                <button
+                  onClick={handleExportChat}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5 opacity-70" />
+                  Export chat (.txt)
+                </button>
+                <button
+                  onClick={() => {
+                    onClearChat()
+                    setMenuOpen(false)
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                >
+                  <Eraser className="h-3.5 w-3.5 opacity-70" />
+                  Clear chat
+                </button>
+
+                {conversation.type === 'DIRECT' && (
+                  <button
+                    onClick={() => {
+                      onToggleBlock()
+                      setMenuOpen(false)
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                  >
+                    <Ban className="h-3.5 w-3.5" />
+                    {isBlocked ? 'Unblock user' : 'Block user'}
+                  </button>
+                )}
+
+                {conversation.type === 'GROUP' && (
+                  <button
+                    onClick={() => {
+                      onExitGroup()
+                      setMenuOpen(false)
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    Exit group
+                  </button>
+                )}
+
+                <button
+                  onClick={() => {
+                    onDeleteChat()
+                    setMenuOpen(false)
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete chat
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </header>
+
+      {/* Inline Search in Chat Bar */}
+      <AnimatePresence>
+        {searchOpen && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="relative z-20 flex items-center gap-2 border-b px-4 py-2 backdrop-blur-xl"
+            style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}
+          >
+            <Search className="h-4 w-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
+            <input
+              autoFocus
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search messages in this chat..."
+              className="flex-1 bg-transparent text-sm outline-none"
+            />
+            <button
+              onClick={() => {
+                setSearchQuery('')
+                setSearchOpen(false)
+              }}
+              className="rounded-lg p-1 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Messages */}
       <div className="relative z-10 flex-1 overflow-y-auto px-4 sm:px-8 py-4">
@@ -226,7 +456,13 @@ export default function ChatCanvas({
 
         <div className={densityGap}>
           <AnimatePresence initial={false}>
-            {conversation.messages.map((msg) => {
+            {conversation.messages
+              .filter((m) =>
+                !searchQuery.trim()
+                  ? true
+                  : m.content?.toLowerCase().includes(searchQuery.toLowerCase()),
+              )
+              .map((msg) => {
               const isMe = msg.senderId === 'me'
               const isHovered = hoveredMsg === msg.id
               const isDeleted = Boolean(msg.deletedForEveryone)

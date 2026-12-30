@@ -469,7 +469,12 @@ export default function App() {
               onToggleStar={handleToggleStar}
               onDeleteMessage={handleDeleteMessage}
               onToggleInfo={() => setInfoOpen(true)}
-              infoOpen={infoOpen}
+              onTogglePin={handleTogglePin}
+              onSetMute={handleSetMute}
+              onClearChat={handleClearChat}
+              onDeleteChat={handleDeleteChat}
+              onExitGroup={handleExitGroup}
+              onToggleBlock={handleToggleBlock}
               onOpenWallpaperSettings={() => setActiveView('settings')}
             />
           )}

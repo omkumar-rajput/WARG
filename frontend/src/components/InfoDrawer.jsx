@@ -6,7 +6,6 @@ import {
   BellOff,
   Bell,
   Camera,
-  Image as ImageIcon,
   ShieldCheck,
   Users,
   Trash2,
@@ -14,7 +13,6 @@ import {
   Ban,
   Eraser,
 } from 'lucide-react'
-import { WALLPAPERS } from '../data/mockData'
 
 export default function InfoDrawer({
   conversation,
@@ -202,31 +200,6 @@ export default function InfoDrawer({
           </div>
         </section>
 
-        {/* Quick Wallpaper */}
-        <section
-          className="rounded-2xl border p-5"
-          style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}
-        >
-          <p className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-            <ImageIcon className="h-4 w-4" />
-            Chat Wallpaper
-          </p>
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
-            {WALLPAPERS.map((wp) => (
-              <button
-                key={wp.id}
-                onClick={() => onSelectWallpaper(wp.id)}
-                title={wp.name}
-                className="h-12 rounded-xl border-2 transition-transform hover:scale-105 cursor-pointer"
-                style={{
-                  ...wp.style,
-                  borderColor: wallpaperId === wp.id ? 'var(--accent)' : 'var(--border-subtle)',
-                }}
-              />
-            ))}
-          </div>
-        </section>
-
         {/* Shared Media */}
         <section
           className="rounded-2xl border p-5"
@@ -268,9 +241,9 @@ export default function InfoDrawer({
             <Users className="h-4 w-4" />
             Members ({conversation.members?.length || 0})
           </p>
-          <div className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
+          <div className="space-y-1">
             {(conversation.members || []).map((m) => (
-              <div key={m.id} className="flex items-center justify-between py-2.5">
+              <div key={m.id} className="flex items-center justify-between rounded-xl px-2 py-2 hover:bg-black/5 dark:hover:bg-white/5">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="relative shrink-0">
                     <div
@@ -309,12 +282,12 @@ export default function InfoDrawer({
 
         {/* Danger / Management Actions */}
         <section
-          className="overflow-hidden rounded-2xl border divide-y"
+          className="overflow-hidden rounded-2xl border p-1.5 space-y-0.5"
           style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}
         >
           <button
             onClick={onClearChat}
-            className="flex w-full items-center gap-3 px-5 py-3.5 text-left text-sm font-medium hover:bg-white/5 cursor-pointer"
+            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
             style={{ color: 'var(--text-secondary)' }}
           >
             <Eraser className="h-4 w-4" />
@@ -324,7 +297,7 @@ export default function InfoDrawer({
           {conversation.type === 'DIRECT' && (
             <button
               onClick={onToggleBlock}
-              className="flex w-full items-center gap-3 px-5 py-3.5 text-left text-sm font-medium hover:bg-rose-500/10 text-rose-400 cursor-pointer"
+              className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium hover:bg-rose-500/10 text-rose-400 cursor-pointer"
             >
               <Ban className="h-4 w-4" />
               {isBlocked ? `Unblock ${conversation.name}` : `Block ${conversation.name}`}
@@ -334,7 +307,7 @@ export default function InfoDrawer({
           {conversation.type === 'GROUP' && (
             <button
               onClick={onExitGroup}
-              className="flex w-full items-center gap-3 px-5 py-3.5 text-left text-sm font-medium hover:bg-rose-500/10 text-rose-400 cursor-pointer"
+              className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium hover:bg-rose-500/10 text-rose-400 cursor-pointer"
             >
               <LogOut className="h-4 w-4" />
               Exit group
@@ -343,7 +316,7 @@ export default function InfoDrawer({
 
           <button
             onClick={onDeleteChat}
-            className="flex w-full items-center gap-3 px-5 py-3.5 text-left text-sm font-medium hover:bg-rose-500/10 text-rose-400 cursor-pointer"
+            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium hover:bg-rose-500/10 text-rose-400 cursor-pointer"
           >
             <Trash2 className="h-4 w-4" />
             Delete chat
