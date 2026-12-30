@@ -526,13 +526,13 @@ export default function App() {
     return (
       <div
         className="flex h-screen w-screen items-center justify-center"
-        style={{ background: 'var(--bg-app)', color: 'var(--text-primary)' }}
+        style={{ background: '#090a0d', color: '#c9a96e' }}
       >
         <div
-          className="flex h-12 w-12 items-center justify-center rounded-2xl text-xl font-extrabold animate-pulse"
-          style={{ background: 'var(--accent)', color: '#fff' }}
+          className="flex h-12 w-12 items-center justify-center rounded-2xl border text-xl font-bold animate-pulse"
+          style={{ borderColor: 'rgba(201,169,110,0.5)', fontFamily: "'Cinzel', Georgia, serif" }}
         >
-          J
+          W
         </div>
       </div>
     )

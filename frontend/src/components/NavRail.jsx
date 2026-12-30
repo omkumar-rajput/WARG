@@ -8,7 +8,6 @@ import {
   Settings,
   Sun,
   Moon,
-  Zap,
 } from 'lucide-react'
 
 const NAV_ITEMS = [
@@ -26,23 +25,21 @@ export default function NavRail({ activeView, onSelect, theme, onToggleTheme, us
       aria-label="Primary navigation"
     >
       <div className="flex flex-col items-center gap-5">
-        {/* Brand squircle */}
+        {/* Brand crest */}
         <motion.button
-          whileHover={{ scale: 1.08, rotate: -4 }}
+          whileHover={{ scale: 1.08 }}
           whileTap={{ scale: 0.94 }}
           onClick={() => onSelect('chats')}
-          title="JAWAIS Workspace"
-          className="relative flex h-11 w-11 items-center justify-center rounded-2xl font-extrabold text-lg accent-glow cursor-pointer"
-          style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+          title="WARG Workspace"
+          className="relative flex h-11 w-11 items-center justify-center rounded-2xl font-bold text-lg cursor-pointer"
+          style={{
+            background: '#0d0f14',
+            color: '#c9a96e',
+            border: '1px solid rgba(201,169,110,0.45)',
+            fontFamily: "'Cinzel', Georgia, serif",
+          }}
         >
-          J
-          <span
-            className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full border-2 border-[#09090b] text-[8px]"
-            style={{ background: isLive ? '#34d399' : '#fbbf24' }}
-            title={isLive ? 'Connected to live Spring Boot cluster' : 'Interactive demo mode'}
-          >
-            <Zap className="h-2.5 w-2.5 text-[#09090b]" />
-          </span>
+          W
         </motion.button>
 
         {/* Nav Icons */}
