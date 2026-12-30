@@ -1,51 +1,97 @@
 import { useState, useRef } from 'react'
 import { motion } from 'framer-motion'
-import { Star, Bell, ShieldCheck, MessageSquare, Image as ImageIcon, Camera, Check } from 'lucide-react'
+import { Star, Bell, ShieldCheck, MessageSquare, Image as ImageIcon, Camera, Check, Search } from 'lucide-react'
 import { CONTACTS, INITIAL_NOTIFICATIONS } from '../data/mockData'
 
 export function ContactsView({ onStartChat }) {
+  const [query, setQuery] = useState('')
+  const filtered = CONTACTS.filter((c) => {
+    if (!query.trim()) return true
+    const q = query.toLowerCase()
+    return (
+      c.name.toLowerCase().includes(q) ||
+      c.email.toLowerCase().includes(q) ||
+      c.role.toLowerCase().includes(q) ||
+      c.status.toLowerCase().includes(q)
+    )
+  })
+
   return (
     <main className="flex-1 overflow-y-auto px-6 py-8">
-      <div className="mx-auto max-w-4xl">
+      <div className="mx-auto max-w-3xl">
         <h1 className="text-2xl font-bold tracking-tight mb-1">Workspace Contacts</h1>
-        <p className="text-sm mb-6" style={{ color: 'var(--text-secondary)' }}>
+        <p className="text-sm mb-5" style={{ color: 'var(--text-secondary)' }}>
           Everyone inside your isolated organization workspace.
         </p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {CONTACTS.map((c) => (
-            <motion.div
-              key={c.id}
-              whileHover={{ y: -2 }}
-              className="flex items-center justify-between rounded-2xl border p-4"
-              style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="relative shrink-0">
-                  <div
-                    className="flex h-11 w-11 items-center justify-center rounded-full text-sm font-bold"
-                    style={{ background: 'var(--bg-surface-hover)', color: 'var(--text-primary)' }}
-                  >
-                    {c.avatar}
-                  </div>
-                  {c.online && (
-                    <span className="online-pulse absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#111b21] bg-[#00a884]" />
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate font-semibold text-sm">{c.name}</p>
-                  <p className="truncate text-xs" style={{ color: 'var(--text-muted)' }}>{c.status}</p>
-                </div>
-              </div>
-              <button
-                onClick={() => onStartChat(c)}
-                className="flex h-9 w-9 items-center justify-center rounded-xl cursor-pointer hover:opacity-90"
-                style={{ background: 'rgb(var(--accent-rgb) / 0.14)', color: 'var(--accent)' }}
-                title="Message"
+
+        {/* Search Bar */}
+        <div
+          className="mb-5 flex items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 focus-within:border-[var(--accent)]"
+          style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}
+        >
+          <Search className="h-4 w-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search contacts by name, email, or role..."
+            className="w-full bg-transparent text-sm outline-none placeholder:text-[var(--text-muted)]"
+          />
+        </div>
+
+        {/* Single-line list */}
+        <div
+          className="overflow-hidden rounded-2xl border divide-y"
+          style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}
+        >
+          {filtered.length === 0 ? (
+            <p className="px-5 py-10 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
+              No contacts match &ldquo;{query}&rdquo;.
+            </p>
+          ) : (
+            filtered.map((c) => (
+              <div
+                key={c.id}
+                className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-black/5 dark:hover:bg-white/5"
+                style={{ borderColor: 'var(--border-subtle)' }}
               >
-                <MessageSquare className="h-4 w-4" />
-              </button>
-            </motion.div>
-          ))}
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="relative shrink-0">
+                    <div
+                      className="flex h-11 w-11 items-center justify-center rounded-full text-sm font-bold"
+                      style={{ background: 'var(--bg-surface-hover)', color: 'var(--text-primary)' }}
+                    >
+                      {c.avatar}
+                    </div>
+                    {c.online && (
+                      <span className="online-pulse absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-white dark:border-[#111b21] bg-[#00a884]" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate font-semibold text-sm">{c.name}</p>
+                      <span
+                        className="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase"
+                        style={{ background: 'var(--bg-surface)', color: 'var(--text-muted)' }}
+                      >
+                        {c.role}
+                      </span>
+                    </div>
+                    <p className="truncate text-xs" style={{ color: 'var(--text-muted)' }}>
+                      {c.status}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => onStartChat(c)}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl cursor-pointer hover:opacity-85"
+                  style={{ background: 'rgb(var(--accent-rgb) / 0.14)', color: 'var(--accent)' }}
+                  title={`Message ${c.name}`}
+                >
+                  <MessageSquare className="h-4 w-4" />
+                </button>
+              </div>
+            ))
+          )}
         </div>
       </div>
     </main>
