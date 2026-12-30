@@ -317,6 +317,7 @@ export default function App() {
 
   function handleSelectConversation(id) {
     setSelectedId(id)
+    setInfoOpen(false)
     setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, unread: 0 } : c)))
     setActiveView('chats')
   }
@@ -397,48 +398,47 @@ export default function App() {
             isLive={isLive}
             onOpenAuth={() => setAuthOpen(true)}
           />
-          <ChatCanvas
-            conversation={selectedConv}
-            wallpaper={activeWallpaper}
-            wallpaperBlur={wallpaperBlur}
-            wallpaperDim={wallpaperDim}
-            customWallpaperUrl={customWallpaperUrl}
-            bubbleStyle={bubbleStyle}
-            density={density}
-            showTyping={prefs.typingIndicator}
-            showReadReceipts={prefs.readReceipts}
-            isBlocked={isSelectedBlocked}
-            onUnblock={handleToggleBlock}
-            onSendMessage={handleSendMessage}
-            onSendGif={handleSendGif}
-            onSendVoice={handleSendVoice}
-            onSendImage={handleSendImage}
-            onToggleReaction={handleToggleReaction}
-            onToggleStar={handleToggleStar}
-            onDeleteMessage={handleDeleteMessage}
-            onToggleInfo={() => setInfoOpen((o) => !o)}
-            infoOpen={infoOpen}
-            onOpenWallpaperSettings={() => setActiveView('settings')}
-          />
-          <AnimatePresence>
-            {infoOpen && selectedConv && (
-              <InfoDrawer
-                conversation={selectedConv}
-                onClose={() => setInfoOpen(false)}
-                onTogglePin={handleTogglePin}
-                wallpaperId={wallpaperId}
-                onSelectWallpaper={(id) => {
-                  setCustomWallpaperUrl(null)
-                  setWallpaperId(id)
-                }}
-                onClearChat={handleClearChat}
-                onDeleteChat={handleDeleteChat}
-                onExitGroup={handleExitGroup}
-                isBlocked={isSelectedBlocked}
-                onToggleBlock={handleToggleBlock}
-              />
-            )}
-          </AnimatePresence>
+          {infoOpen && selectedConv ? (
+            <InfoDrawer
+              conversation={selectedConv}
+              onClose={() => setInfoOpen(false)}
+              onTogglePin={handleTogglePin}
+              wallpaperId={wallpaperId}
+              onSelectWallpaper={(id) => {
+                setCustomWallpaperUrl(null)
+                setWallpaperId(id)
+              }}
+              onClearChat={handleClearChat}
+              onDeleteChat={handleDeleteChat}
+              onExitGroup={handleExitGroup}
+              isBlocked={isSelectedBlocked}
+              onToggleBlock={handleToggleBlock}
+            />
+          ) : (
+            <ChatCanvas
+              conversation={selectedConv}
+              wallpaper={activeWallpaper}
+              wallpaperBlur={wallpaperBlur}
+              wallpaperDim={wallpaperDim}
+              customWallpaperUrl={customWallpaperUrl}
+              bubbleStyle={bubbleStyle}
+              density={density}
+              showTyping={prefs.typingIndicator}
+              showReadReceipts={prefs.readReceipts}
+              isBlocked={isSelectedBlocked}
+              onUnblock={handleToggleBlock}
+              onSendMessage={handleSendMessage}
+              onSendGif={handleSendGif}
+              onSendVoice={handleSendVoice}
+              onSendImage={handleSendImage}
+              onToggleReaction={handleToggleReaction}
+              onToggleStar={handleToggleStar}
+              onDeleteMessage={handleDeleteMessage}
+              onToggleInfo={() => setInfoOpen(true)}
+              infoOpen={infoOpen}
+              onOpenWallpaperSettings={() => setActiveView('settings')}
+            />
+          )}
         </>
       )}
 
