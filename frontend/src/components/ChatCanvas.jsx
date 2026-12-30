@@ -105,8 +105,8 @@ export default function ChatCanvas({
     )
   }
 
-  const densityGap = density === 'compact' ? 'space-y-1.5' : density === 'airy' ? 'space-y-4.5' : 'space-y-2.5'
-  const bubblePad = density === 'compact' ? 'px-3 py-1.5 text-[13px]' : density === 'airy' ? 'px-4 py-3 text-[15px]' : 'px-3.5 py-2 text-sm'
+  const densityGap = density === 'compact' ? 'space-y-1' : density === 'airy' ? 'space-y-3.5' : 'space-y-2'
+  const bubblePad = density === 'compact' ? 'px-2.5 py-1 text-[13px]' : density === 'airy' ? 'px-4 py-2.5 text-[15px]' : 'px-3 py-1.5 text-[14px]'
   const bubbleRadius = bubbleStyle === 'pill' ? 'rounded-[22px]' : bubbleStyle === 'minimal' ? 'rounded-lg' : 'rounded-xl'
 
   function handleSend(e) {
@@ -362,19 +362,33 @@ export default function ChatCanvas({
                           )}
 
                           {msg.kind !== 'gif' && (
-                            <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
+                            <p className="whitespace-pre-wrap leading-relaxed">
+                              <span>{msg.content}</span>
+                              <span
+                                className="float-right ml-2.5 mt-[5px] inline-flex items-center gap-1 whitespace-nowrap font-mono text-[10px] leading-none opacity-70 select-none"
+                              >
+                                {msg.starred && <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />}
+                                <span>{msg.time}</span>
+                                {isMe && showReadReceipts && <ReadStatus status={msg.status} size={14} />}
+                              </span>
+                            </p>
+                          )}
+
+                          {msg.kind === 'gif' && (
+                            <div className="mt-1 flex items-center justify-end gap-1 whitespace-nowrap font-mono text-[10px] leading-none opacity-75 select-none">
+                              {msg.starred && <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />}
+                              <span>{msg.time}</span>
+                              {isMe && showReadReceipts && <ReadStatus status={msg.status} size={14} />}
+                            </div>
                           )}
                         </>
                       )}
 
-                      {/* Footer: Timestamp + Real 3D Egg-Hatching Read Status */}
-                      <div className="mt-1 flex items-center justify-end gap-1.5 font-mono text-[10px] opacity-80">
-                        {msg.starred && !isDeleted && <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />}
-                        <span>{msg.time}</span>
-                        {isMe && !isDeleted && showReadReceipts && (
-                          <ReadStatus status={msg.status} size={18} />
-                        )}
-                      </div>
+                      {isDeleted && (
+                        <div className="mt-0.5 flex items-center justify-end gap-1 whitespace-nowrap font-mono text-[10px] leading-none opacity-65 select-none">
+                          <span>{msg.time}</span>
+                        </div>
+                      )}
                     </div>
 
                     {/* Reaction Pills */}
