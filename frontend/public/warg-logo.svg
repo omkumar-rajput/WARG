@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="46%" r="60%">
+      <stop offset="0%" stop-color="#171922"/>
+      <stop offset="55%" stop-color="#0d0f14"/>
+      <stop offset="100%" stop-color="#07080a"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f0dfba"/>
+      <stop offset="42%" stop-color="#c9a96e"/>
+      <stop offset="78%" stop-color="#9e7a3d"/>
+      <stop offset="100%" stop-color="#e2c992"/>
+    </linearGradient>
+    <linearGradient id="goldSoft" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e6d3ad" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#9e7a3d" stop-opacity="0.18"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Obsidian ground -->
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+
+  <!-- Subtle astrolabe outer rings (centered for circular profile crop) -->
+  <circle cx="512" cy="512" r="410" fill="none" stroke="url(#goldSoft)" stroke-width="2" stroke-dasharray="10 14"/>
+  <circle cx="512" cy="512" r="372" fill="none" stroke="#c9a96e" stroke-opacity="0.22" stroke-width="2"/>
+
+  <!-- Cardinal compass ticks -->
+  <g stroke="#c9a96e" stroke-opacity="0.55" stroke-width="3">
+    <line x1="512" y1="82" x2="512" y2="112"/>
+    <line x1="512" y1="912" x2="512" y2="942"/>
+    <line x1="82" y1="512" x2="112" y2="512"/>
+    <line x1="912" y1="512" x2="942" y2="512"/>
+  </g>
+  <circle cx="512" cy="140" r="6" fill="#e6d3ad" opacity="0.75"/>
+  <circle cx="512" cy="884" r="6" fill="#e6d3ad" opacity="0.75"/>
+
+  <!-- Hexagonal brushed-gold crest -->
+  <g filter="url(#glow)">
+    <polygon
+      points="512,202 780,357 780,667 512,822 244,667 244,357"
+      fill="#101218"
+      fill-opacity="0.92"
+      stroke="url(#gold)"
+      stroke-width="10"
+      stroke-linejoin="miter"
+    />
+  </g>
+
+  <!-- Inner hairline hexagon -->
+  <polygon
+    points="512,248 740,380 740,644 512,776 284,644 284,380"
+    fill="none"
+    stroke="#c9a96e"
+    stroke-opacity="0.35"
+    stroke-width="2.5"
+  />
+
+  <!-- Architectural W monogram -->
+  <path
+    d="M342 396 L422 632 L512 456 L602 632 L682 396"
+    fill="none"
+    stroke="url(#gold)"
+    stroke-width="30"
+    stroke-linecap="square"
+    stroke-linejoin="miter"
+  />
+
+  <!-- Subtle crown diamond above center peak -->
+  <polygon points="512,350 530,378 512,406 494,378" fill="url(#gold)" opacity="0.92"/>
+</svg>
