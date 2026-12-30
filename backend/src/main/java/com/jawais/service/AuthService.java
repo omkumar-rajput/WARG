@@ -24,17 +24,33 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final OtpService otpService;
 
     public AuthService(
             OrganizationRepository organizationRepository,
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
-            JwtService jwtService
+            JwtService jwtService,
+            OtpService otpService
     ) {
         this.organizationRepository = organizationRepository;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.otpService = otpService;
+    }
+
+    @Transactional(readOnly = true)
+    public String requestRegistrationOtp(String organizationSlug, String email) {
+        organizationRepository.findBySlug(organizationSlug)
+                .orElseThrow(() -> new NotFoundException("Organization not found: " + organizationSlug));
+
+        String normalizedEmail = email.trim().toLowerCase();
+        if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+            throw new ConflictException("An account with this email already exists. Please sign in instead.");
+        }
+
+        return otpService.generateAndStore(normalizedEmail);
     }
 
     @Transactional
@@ -46,6 +62,9 @@ public class AuthService {
         if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
             throw new ConflictException("An account with this email already exists. Please sign in instead.");
         }
+
+        // Verify one-time email OTP stored in Redis before creating the account
+        otpService.verifyAndConsume(normalizedEmail, request.otp());
 
         // First user in an organization becomes ADMIN automatically; subsequent users start as MEMBER
         Role role = userRepository.findAllByOrganizationIdOrderByCreatedAtAsc(org.getId()).isEmpty()

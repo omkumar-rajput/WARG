@@ -234,53 +234,55 @@ export default function InfoDrawer({
           )}
         </section>
 
-        {/* Members */}
-        <section
-          className="rounded-2xl border p-5"
-          style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}
-        >
-          <p className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-            <Users className="h-4 w-4" />
-            Members ({conversation.members?.length || 0})
-          </p>
-          <div className="space-y-1">
-            {(conversation.members || []).map((m) => (
-              <div key={m.id} className="flex items-center justify-between rounded-xl px-2 py-2 hover:bg-black/5 dark:hover:bg-white/5">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="relative shrink-0">
-                    <div
-                      className="flex h-10 w-10 items-center justify-center rounded-full text-xs font-bold"
-                      style={{ background: 'var(--bg-surface-hover)', color: 'var(--text-primary)' }}
-                    >
-                      {m.avatar}
+        {/* Members (only shown for group chats — obvious in 1:1 DMs) */}
+        {conversation.type === 'GROUP' && (
+          <section
+            className="rounded-2xl border p-5"
+            style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}
+          >
+            <p className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+              <Users className="h-4 w-4" />
+              Members ({conversation.members?.length || 0})
+            </p>
+            <div className="space-y-1">
+              {(conversation.members || []).map((m) => (
+                <div key={m.id} className="flex items-center justify-between rounded-xl px-2 py-2 hover:bg-black/5 dark:hover:bg-white/5">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="relative shrink-0">
+                      <div
+                        className="flex h-10 w-10 items-center justify-center rounded-full text-xs font-bold"
+                        style={{ background: 'var(--bg-surface-hover)', color: 'var(--text-primary)' }}
+                      >
+                        {m.avatar}
+                      </div>
+                      {m.online && (
+                        <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#111b21] bg-[#00a884]" />
+                      )}
                     </div>
-                    {m.online && (
-                      <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#111b21] bg-[#00a884]" />
-                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold">{m.name}</p>
+                      <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                        {m.online ? 'Online' : 'Offline'}
+                      </p>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">{m.name}</p>
-                    <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                      {m.online ? 'Online' : 'Offline'}
-                    </p>
-                  </div>
+                  {m.role && (
+                    <span
+                      className="flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase"
+                      style={{
+                        background: m.role === 'ADMIN' ? 'rgb(var(--accent-rgb) / 0.14)' : 'var(--bg-surface)',
+                        color: m.role === 'ADMIN' ? 'var(--accent)' : 'var(--text-muted)',
+                      }}
+                    >
+                      {m.role === 'ADMIN' && <ShieldCheck className="h-3 w-3" />}
+                      {m.role}
+                    </span>
+                  )}
                 </div>
-                {m.role && (
-                  <span
-                    className="flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase"
-                    style={{
-                      background: m.role === 'ADMIN' ? 'rgb(var(--accent-rgb) / 0.14)' : 'var(--bg-surface)',
-                      color: m.role === 'ADMIN' ? 'var(--accent)' : 'var(--text-muted)',
-                    }}
-                  >
-                    {m.role === 'ADMIN' && <ShieldCheck className="h-3 w-3" />}
-                    {m.role}
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Danger / Management Actions */}
         <section

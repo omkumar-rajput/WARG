@@ -18,5 +18,9 @@ public record RegisterRequest(
 
         @NotBlank(message = "Password is required")
         @Size(min = 8, max = 72, message = "Password must be between 8 and 72 characters")
-        String password
+        String password,
+
+        @NotBlank(message = "Verification OTP is required")
+        @Size(min = 6, max = 6, message = "Verification OTP must be 6 digits")
+        String otp
 ) {}

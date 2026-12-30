@@ -30,6 +30,8 @@ async function request(path, options = {}) {
 export const api = {
   createOrg: (name, slug) =>
     request('/api/organizations', { method: 'POST', body: JSON.stringify({ name, slug }) }),
+  sendOtp: (payload) =>
+    request('/api/auth/otp/send', { method: 'POST', body: JSON.stringify(payload) }),
   register: (payload) =>
     request('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
   login: (payload) =>
