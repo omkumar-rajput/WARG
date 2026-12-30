@@ -41,6 +41,12 @@
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
 
+        <!-- Redis (TTL presence heartbeats, and Pub/Sub cross-node fan-out in Phase 6) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+
         <!-- WebSockets + STOMP messaging for real-time bidirectional chat -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
