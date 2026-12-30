@@ -13,5 +13,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByOrganizationIdAndEmailIgnoreCase(UUID organizationId, String email);
 
+    boolean existsByEmailIgnoreCase(String email);
+
     List<User> findAllByOrganizationIdOrderByCreatedAtAsc(UUID organizationId);
 }

@@ -10,9 +10,8 @@ import {
   Camera,
   ArrowRight,
 } from 'lucide-react'
-import { CONTACTS } from '../data/mockData'
 
-export default function NewChatModal({ onClose, onStartDm, onCreateGroup }) {
+export default function NewChatModal({ contacts = [], onClose, onStartDm, onCreateGroup }) {
   const [step, setStep] = useState('menu') // 'menu' | 'dm' | 'group-members' | 'group-details'
   const [search, setSearch] = useState('')
   const [selectedIds, setSelectedIds] = useState([])
@@ -21,13 +20,13 @@ export default function NewChatModal({ onClose, onStartDm, onCreateGroup }) {
   const [photoUrl, setPhotoUrl] = useState(null)
   const fileRef = useRef(null)
 
-  const filteredContacts = CONTACTS.filter((c) => {
+  const filteredContacts = contacts.filter((c) => {
     if (!search.trim()) return true
     const q = search.toLowerCase()
     return c.name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q)
   })
 
-  const selectedContacts = CONTACTS.filter((c) => selectedIds.includes(c.id))
+  const selectedContacts = contacts.filter((c) => selectedIds.includes(c.id))
 
   function toggleMember(id) {
     setSelectedIds((prev) =>
@@ -201,6 +200,13 @@ export default function NewChatModal({ onClose, onStartDm, onCreateGroup }) {
 
               {/* Contacts list */}
               <div className="flex-1 overflow-y-auto px-2 pb-3 space-y-0.5">
+                {filteredContacts.length === 0 && (
+                  <p className="py-8 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
+                    {contacts.length === 0
+                      ? 'No other users registered in this workspace yet.'
+                      : 'No matching contacts found.'}
+                  </p>
+                )}
                 {filteredContacts.map((c) => {
                   const isSelected = selectedIds.includes(c.id)
                   return (

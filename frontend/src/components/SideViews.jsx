@@ -1,18 +1,17 @@
 import { useState, useRef } from 'react'
 import { motion } from 'framer-motion'
-import { Star, ShieldCheck, MessageSquare, Camera, Check, Search } from 'lucide-react'
-import { CONTACTS } from '../data/mockData'
+import { Star, ShieldCheck, MessageSquare, Camera, Check, Search, LogOut } from 'lucide-react'
 
-export function ContactsView({ onStartChat }) {
+export function ContactsView({ contacts = [], onStartChat }) {
   const [query, setQuery] = useState('')
-  const filtered = CONTACTS.filter((c) => {
+  const filtered = contacts.filter((c) => {
     if (!query.trim()) return true
     const q = query.toLowerCase()
     return (
       c.name.toLowerCase().includes(q) ||
       c.email.toLowerCase().includes(q) ||
-      c.role.toLowerCase().includes(q) ||
-      c.status.toLowerCase().includes(q)
+      (c.role || '').toLowerCase().includes(q) ||
+      (c.status || '').toLowerCase().includes(q)
     )
   })
 
@@ -45,7 +44,9 @@ export function ContactsView({ onStartChat }) {
         >
           {filtered.length === 0 ? (
             <p className="px-5 py-10 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
-              No contacts match &ldquo;{query}&rdquo;.
+              {contacts.length === 0
+                ? 'No other members have joined your workspace yet.'
+                : `No contacts match "${query}".`}
             </p>
           ) : (
             filtered.map((c) => (
@@ -128,7 +129,7 @@ export function StarredView({ conversations }) {
   )
 }
 
-export function ProfileView({ user, isLive, onUpdateProfile }) {
+export function ProfileView({ user, onUpdateProfile, onLogout }) {
   const [name, setName] = useState(user.displayName)
   const [bio, setBio] = useState(user.bio || '')
   const [statusText, setStatusText] = useState(user.statusText || 'Available')
@@ -245,9 +246,14 @@ export function ProfileView({ user, isLive, onUpdateProfile }) {
           </div>
 
           <div className="flex items-center justify-between pt-2">
-            <span className="font-mono text-[11px]" style={{ color: isLive ? '#00a884' : 'var(--text-muted)' }}>
-              {isLive ? '● Connected' : ''}
-            </span>
+            <button
+              type="button"
+              onClick={onLogout}
+              className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Log out
+            </button>
             <motion.button
               type="submit"
               whileTap={{ scale: 0.96 }}

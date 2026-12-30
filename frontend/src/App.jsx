@@ -1,30 +1,49 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { AnimatePresence } from 'framer-motion'
-import {
-  ACCENT_THEMES,
-  WALLPAPERS,
-  INITIAL_USER,
-  INITIAL_CONVERSATIONS,
-} from './data/mockData'
-import { createStompClient, api } from './lib/api'
+import { ACCENT_THEMES, WALLPAPERS } from './data/mockData'
+import { createStompClient, api, getSavedToken, saveToken } from './lib/api'
+import AuthPage from './components/AuthPage'
 import NavRail from './components/NavRail'
 import ConversationList from './components/ConversationList'
 import ChatCanvas from './components/ChatCanvas'
 import InfoDrawer from './components/InfoDrawer'
 import SettingsView from './components/SettingsView'
-import AuthModal from './components/AuthModal'
 import NewChatModal from './components/NewChatModal'
-import {
-  ContactsView,
-  StarredView,
-  ProfileView,
-} from './components/SideViews'
+import { ContactsView, StarredView, ProfileView } from './components/SideViews'
 
-function formatNow() {
-  return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+function formatTime(isoOrNow) {
+  const date = isoOrNow ? new Date(isoOrNow) : new Date()
+  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+}
+
+function initials(name) {
+  if (!name) return 'U'
+  const parts = name.trim().split(/\s+/)
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase()
+  return name.slice(0, 2).toUpperCase()
+}
+
+function mapMessageFromApi(msg, currentUserId) {
+  return {
+    id: msg.id,
+    senderId: msg.senderId === currentUserId ? 'me' : msg.senderId,
+    senderName: msg.senderName,
+    avatar: initials(msg.senderName),
+    content: msg.content,
+    time: formatTime(msg.createdAt),
+    date: 'Today',
+    status: 'delivered',
+    reactions: {},
+  }
 }
 
 export default function App() {
+  const [booting, setBooting] = useState(true)
+  const [user, setUser] = useState(null)
+  const [token, setToken] = useState(null)
+  const [contacts, setContacts] = useState([])
+  const [onlineIds, setOnlineIds] = useState(new Set())
+
   const [activeView, setActiveView] = useState('chats')
   const [theme, setTheme] = useState(() => localStorage.getItem('jawais_theme') || 'dark')
   const [accentId, setAccentId] = useState(() => {
@@ -46,21 +65,19 @@ export default function App() {
     showOnline: true,
   })
 
-  const [user, setUser] = useState(INITIAL_USER)
-  const [isLive, setIsLive] = useState(false)
-  const [authOpen, setAuthOpen] = useState(false)
-  const [newChatOpen, setNewChatOpen] = useState(false)
-  const stompRef = useRef(null)
-
-  const [conversations, setConversations] = useState(INITIAL_CONVERSATIONS)
-  const [selectedId, setSelectedId] = useState(INITIAL_CONVERSATIONS[0].id)
+  const [conversations, setConversations] = useState([])
+  const [selectedId, setSelectedId] = useState(null)
   const [blockedNames, setBlockedNames] = useState([])
   const [search, setSearch] = useState('')
   const [tab, setTab] = useState('all')
   const [infoOpen, setInfoOpen] = useState(false)
+  const [newChatOpen, setNewChatOpen] = useState(false)
+
+  const stompRef = useRef(null)
+  const subRef = useRef(null)
 
   const selectedConv = useMemo(
-    () => conversations.find((c) => c.id === selectedId) || conversations[0] || null,
+    () => conversations.find((c) => c.id === selectedId) || null,
     [conversations, selectedId],
   )
   const activeWallpaper = useMemo(
@@ -69,6 +86,7 @@ export default function App() {
   )
   const isSelectedBlocked = Boolean(selectedConv && blockedNames.includes(selectedConv.name))
 
+  // Apply Dark / Light theme
   useEffect(() => {
     const root = document.documentElement
     root.classList.remove('dark', 'light')
@@ -76,6 +94,7 @@ export default function App() {
     localStorage.setItem('jawais_theme', theme)
   }, [theme])
 
+  // Apply Accent color
   useEffect(() => {
     const accent = ACCENT_THEMES.find((a) => a.id === accentId) || ACCENT_THEMES[0]
     const root = document.documentElement
@@ -91,150 +110,240 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape') {
-        setAuthOpen(false)
-        setNewChatOpen(false)
-      }
+      if (e.key === 'Escape') setNewChatOpen(false)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  useEffect(() => () => stompRef.current?.deactivate(), [])
+  // Load real workspace users, conversations, and Redis online presence
+  const loadWorkspace = useCallback(async (me, activeToken) => {
+    const [usersList, convList, onlineList] = await Promise.all([
+      api.listUsers().catch(() => []),
+      api.listConversations().catch(() => []),
+      api.onlineUsers().catch(() => []),
+    ])
 
-  function handleAuthenticated(backendUser, orgSlug, token) {
-    setUser((prev) => ({
-      ...prev,
-      id: backendUser.id,
-      displayName: backendUser.displayName,
-      email: backendUser.email,
-      role: backendUser.role,
-      orgSlug,
-      orgName: orgSlug,
-      avatar: backendUser.displayName.slice(0, 2).toUpperCase(),
-    }))
-    setIsLive(true)
+    const onlineSet = new Set(onlineList)
+    setOnlineIds(onlineSet)
+
+    const mappedContacts = usersList
+      .filter((u) => u.id !== me.id)
+      .map((u) => ({
+        id: u.id,
+        name: u.displayName,
+        email: u.email,
+        role: u.role,
+        avatar: initials(u.displayName),
+        grad: '',
+        online: onlineSet.has(u.id),
+        status: onlineSet.has(u.id) ? 'Online' : 'Offline',
+      }))
+    setContacts(mappedContacts)
+
+    const mappedConvs = convList.map((c) => {
+      const displayName =
+        c.type === 'GROUP'
+          ? c.name || 'Group'
+          : mappedContacts.find((u) => u.id !== me.id)?.name || 'Direct chat'
+      return {
+        id: c.id,
+        type: c.type,
+        name: displayName,
+        avatar: initials(displayName),
+        grad: '',
+        pinned: false,
+        unread: 0,
+        online: c.type === 'GROUP' ? onlineSet.size > 1 : mappedContacts.some((u) => u.online),
+        subtitle: c.type === 'GROUP' ? 'Group conversation' : 'Private chat',
+        typingUsers: [],
+        members: [
+          { id: 'me', name: me.displayName, role: me.role, avatar: initials(me.displayName), online: true },
+          ...mappedContacts,
+        ],
+        messages: [],
+      }
+    })
+    setConversations(mappedConvs)
+    setSelectedId((prev) => prev || mappedConvs[0]?.id || null)
+
+    // Keep Redis presence heartbeat alive every 15s
     api.heartbeat().catch(() => {})
-
-    const client = createStompClient(token, () => {
+    if (stompRef.current) stompRef.current.deactivate()
+    const client = createStompClient(activeToken, () => {
       client.publish({ destination: '/app/presence/heartbeat' })
     })
     client.activate()
     stompRef.current = client
+  }, [])
+
+  // Restore saved session automatically on page reload (keeps user logged in)
+  useEffect(() => {
+    const saved = getSavedToken()
+    if (!saved) {
+      setBooting(false)
+      return
+    }
+    api
+      .me()
+      .then((me) => {
+        const orgSlug = localStorage.getItem('jawais_org_slug') || ''
+        const profileOverrides = JSON.parse(localStorage.getItem(`jawais_profile_${me.id}`) || '{}')
+        const fullUser = {
+          ...me,
+          orgSlug,
+          orgName: orgSlug,
+          avatar: initials(profileOverrides.displayName || me.displayName),
+          ...profileOverrides,
+        }
+        setUser(fullUser)
+        setToken(saved)
+        return loadWorkspace(fullUser, saved)
+      })
+      .catch(() => {
+        saveToken(null)
+      })
+      .finally(() => setBooting(false))
+  }, [loadWorkspace])
+
+  // Refresh Redis online presence + heartbeat every 15s while logged in
+  useEffect(() => {
+    if (!user) return
+    const interval = setInterval(async () => {
+      try {
+        await api.heartbeat()
+        const onlineList = await api.onlineUsers()
+        const onlineSet = new Set(onlineList)
+        setOnlineIds(onlineSet)
+        setContacts((prev) =>
+          prev.map((c) => ({
+            ...c,
+            online: onlineSet.has(c.id),
+            status: onlineSet.has(c.id) ? 'Online' : 'Offline',
+          })),
+        )
+      } catch {
+        // Ignore transient network hiccup
+      }
+    }, 15000)
+    return () => clearInterval(interval)
+  }, [user])
+
+  // Load real message history from Postgres + subscribe via STOMP when switching chats
+  useEffect(() => {
+    if (!user || !selectedId) return
+    let cancelled = false
+
+    api
+      .getMessages(selectedId, null, 50)
+      .then((page) => {
+        if (cancelled) return
+        // Backend returns newest-first for cursor pagination -> reverse for chronological chat stream
+        const ordered = [...(page.messages || [])].reverse().map((m) => mapMessageFromApi(m, user.id))
+        setConversations((prev) =>
+          prev.map((c) => (c.id === selectedId ? { ...c, messages: ordered } : c)),
+        )
+      })
+      .catch(() => {})
+
+    const client = stompRef.current
+    if (client && client.connected) {
+      subRef.current?.unsubscribe()
+      subRef.current = client.subscribe(`/topic/conversations/${selectedId}`, (frame) => {
+        try {
+          const incoming = JSON.parse(frame.body)
+          const mapped = mapMessageFromApi(incoming, user.id)
+          setConversations((prev) =>
+            prev.map((c) => {
+              if (c.id !== selectedId) return c
+              if (c.messages.some((m) => m.id === mapped.id)) return c
+              return { ...c, messages: [...c.messages, mapped] }
+            }),
+          )
+        } catch {
+          // Ignore malformed frame
+        }
+      })
+    }
+
+    return () => {
+      cancelled = true
+    }
+  }, [user, selectedId, token])
+
+  useEffect(() => () => stompRef.current?.deactivate(), [])
+
+  async function handleAuthenticated(backendUser, orgSlug, accessToken) {
+    const profileOverrides = JSON.parse(localStorage.getItem(`jawais_profile_${backendUser.id}`) || '{}')
+    const fullUser = {
+      ...backendUser,
+      orgSlug,
+      orgName: orgSlug,
+      avatar: initials(profileOverrides.displayName || backendUser.displayName),
+      ...profileOverrides,
+    }
+    setUser(fullUser)
+    setToken(accessToken)
+    await loadWorkspace(fullUser, accessToken)
+  }
+
+  function handleLogout() {
+    stompRef.current?.deactivate()
+    stompRef.current = null
+    saveToken(null)
+    setUser(null)
+    setToken(null)
+    setConversations([])
+    setContacts([])
+    setSelectedId(null)
+    setActiveView('chats')
   }
 
   function handleUpdateProfile(patch) {
-    setUser((prev) => ({ ...prev, ...patch }))
-  }
-
-  function appendMessage(convId, newMsg) {
-    const conv = conversations.find((c) => c.id === convId)
-    const isBrowserOnline = typeof navigator === 'undefined' ? true : navigator.onLine
-    const isRecipientOnline = Boolean(conv?.online)
-
-    // Presence- & network-aware initial status (just like real WhatsApp):
-    // - Browser offline or recipient offline -> 'sent' (full egg, waits for delivery)
-    // - Recipient online & active -> skips intermediate stages straight to 'read' (full chick)
-    let resolvedStatus = newMsg.status
-    if (newMsg.senderId === 'me') {
-      if (!isBrowserOnline) {
-        resolvedStatus = 'sent'
-      } else if (isRecipientOnline) {
-        resolvedStatus = prefs.readReceipts ? 'read' : 'delivered'
-      } else {
-        resolvedStatus = 'sent'
-      }
-    }
-
-    const msgToAppend = { ...newMsg, status: resolvedStatus }
-
-    setConversations((prev) =>
-      prev.map((c) => (c.id === convId ? { ...c, unread: 0, messages: [...c.messages, msgToAppend] } : c)),
-    )
-
-    // If browser comes back online later, promote waiting 'sent' eggs straight to 'delivered' (hatching chick)
-    if (newMsg.senderId === 'me' && !isBrowserOnline) {
-      const onOnline = () => {
-        updateMsgStatus(convId, newMsg.id, isRecipientOnline && prefs.readReceipts ? 'read' : 'delivered')
-        window.removeEventListener('online', onOnline)
-      }
-      window.addEventListener('online', onOnline)
-    }
-  }
-
-  function updateMsgStatus(convId, msgId, status) {
-    setConversations((prev) =>
-      prev.map((c) =>
-        c.id === convId
-          ? { ...c, messages: c.messages.map((m) => (m.id === msgId ? { ...m, status } : m)) }
-          : c,
-      ),
-    )
-  }
-
-  function handleSendMessage(content, replyTo) {
-    if (!selectedConv) return
-    appendMessage(selectedConv.id, {
-      id: `m-${Date.now()}`,
-      senderId: 'me',
-      senderName: user.displayName,
-      avatar: user.avatar,
-      content,
-      time: formatNow(),
-      date: 'Today',
-      status: 'sent',
-      replyTo: replyTo ? { senderName: replyTo.senderName, content: replyTo.content } : undefined,
-      reactions: {},
+    setUser((prev) => {
+      if (!prev) return prev
+      const next = { ...prev, ...patch }
+      localStorage.setItem(
+        `jawais_profile_${prev.id}`,
+        JSON.stringify({
+          displayName: next.displayName,
+          avatar: next.avatar,
+          bio: next.bio,
+          statusText: next.statusText,
+          photoUrl: next.photoUrl,
+        }),
+      )
+      return next
     })
+  }
+
+  async function handleSendMessage(content) {
+    if (!selectedConv || !user) return
+    try {
+      const saved = await api.sendMessage(selectedConv.id, content)
+      const mapped = mapMessageFromApi(saved, user.id)
+      setConversations((prev) =>
+        prev.map((c) => {
+          if (c.id !== selectedConv.id) return c
+          if (c.messages.some((m) => m.id === mapped.id)) return c
+          return { ...c, unread: 0, messages: [...c.messages, mapped] }
+        }),
+      )
+    } catch {
+      // Surface only when needed
+    }
   }
 
   function handleSendGif(gif) {
-    if (!selectedConv) return
-    appendMessage(selectedConv.id, {
-      id: `g-${Date.now()}`,
-      senderId: 'me',
-      senderName: user.displayName,
-      kind: 'gif',
-      gif,
-      content: gif.title,
-      time: formatNow(),
-      date: 'Today',
-      status: 'sent',
-      reactions: {},
-    })
+    handleSendMessage(gif.url || gif.title)
   }
 
   function handleSendVoice() {
-    if (!selectedConv) return
-    appendMessage(selectedConv.id, {
-      id: `v-${Date.now()}`,
-      senderId: 'me',
-      senderName: user.displayName,
-      kind: 'voice',
-      duration: '0:18',
-      content: 'Voice note',
-      time: formatNow(),
-      date: 'Today',
-      status: 'sent',
-      reactions: {},
-    })
+    handleSendMessage('🎤 Voice note')
   }
 
-  function handleSendImage(imageTitle, imageUrl) {
-    if (!selectedConv) return
-    appendMessage(selectedConv.id, {
-      id: `i-${Date.now()}`,
-      senderId: 'me',
-      senderName: user.displayName,
-      kind: 'image',
-      imageTitle,
-      imageUrl,
-      content: imageTitle,
-      time: formatNow(),
-      date: 'Today',
-      status: 'sent',
-      reactions: {},
-    })
+  function handleSendImage(imageTitle) {
+    handleSendMessage(`🖼️ ${imageTitle}`)
   }
 
   function handleToggleReaction(msgId, emoji) {
@@ -298,10 +407,6 @@ export default function App() {
     })
   }
 
-  function handleExitGroup() {
-    handleDeleteChat()
-  }
-
   function handleToggleBlock() {
     if (!selectedConv) return
     setBlockedNames((prev) =>
@@ -324,7 +429,6 @@ export default function App() {
     if (duration === '1h') mutedUntil = Date.now() + 60 * 60 * 1000
     else if (duration === '8h') mutedUntil = Date.now() + 8 * 60 * 60 * 1000
     else if (duration === 'always') mutedUntil = 'always'
-
     setConversations((prev) =>
       prev.map((c) => (c.id === selectedConv.id ? { ...c, mutedUntil } : c)),
     )
@@ -344,65 +448,99 @@ export default function App() {
     setActiveView('chats')
   }
 
-  function handleNewChat() {
-    setNewChatOpen(true)
-  }
-
-  function handleCreateGroup({ name, description, photoUrl, members }) {
-    const id = `c-grp-${Date.now()}`
-    const formattedName = name ? name.charAt(0).toUpperCase() + name.slice(1) : name
-    const conv = {
-      id,
-      type: 'GROUP',
-      name: formattedName,
-      description,
-      photoUrl,
-      avatar: formattedName.slice(0, 2).toUpperCase(),
-      grad: '',
-      pinned: false,
-      unread: 0,
-      online: members.some((m) => m.online),
-      subtitle: `${members.length + 1} members`,
-      typingUsers: [],
-      members: [
-        { id: 'me', name: user.displayName, role: user.role, avatar: user.avatar, grad: '', online: true },
-        ...members,
-      ],
-      messages: [],
-    }
-    setConversations((prev) => [conv, ...prev])
-    setSelectedId(id)
-    setInfoOpen(false)
-    setActiveView('chats')
-  }
-
-  function handleStartChatWithContact(contact) {
+  async function handleStartChatWithContact(contact) {
     const existing = conversations.find((c) => c.type === 'DIRECT' && c.name === contact.name)
     if (existing) {
       handleSelectConversation(existing.id)
       return
     }
-    const id = `c-dm-${contact.id}`
-    const conv = {
-      id,
-      type: 'DIRECT',
-      name: contact.name,
-      avatar: contact.avatar,
-      grad: contact.grad,
-      pinned: false,
-      unread: 0,
-      online: contact.online,
-      subtitle: contact.status,
-      typingUsers: [],
-      members: [
-        { id: 'me', name: user.displayName, role: user.role, avatar: user.avatar, grad: '', online: true },
-        contact,
-      ],
-      messages: [],
+    try {
+      const created = await api.createConversation({
+        type: 'DIRECT',
+        memberIds: [contact.id],
+      })
+      const conv = {
+        id: created.id,
+        type: 'DIRECT',
+        name: contact.name,
+        avatar: contact.avatar,
+        grad: '',
+        pinned: false,
+        unread: 0,
+        online: onlineIds.has(contact.id),
+        subtitle: onlineIds.has(contact.id) ? 'Online' : 'Offline',
+        typingUsers: [],
+        members: [
+          { id: 'me', name: user.displayName, role: user.role, avatar: user.avatar, online: true },
+          contact,
+        ],
+        messages: [],
+      }
+      setConversations((prev) => [conv, ...prev])
+      setSelectedId(conv.id)
+      setInfoOpen(false)
+      setActiveView('chats')
+    } catch {
+      // Ignore
     }
-    setConversations((prev) => [conv, ...prev])
-    setSelectedId(id)
-    setActiveView('chats')
+  }
+
+  async function handleCreateGroup({ name, description, photoUrl, members }) {
+    const formattedName = name ? name.charAt(0).toUpperCase() + name.slice(1) : name
+    try {
+      const created = await api.createConversation({
+        type: 'GROUP',
+        name: formattedName,
+        memberIds: members.map((m) => m.id),
+      })
+      const conv = {
+        id: created.id,
+        type: 'GROUP',
+        name: formattedName,
+        description,
+        photoUrl,
+        avatar: initials(formattedName),
+        grad: '',
+        pinned: false,
+        unread: 0,
+        online: members.some((m) => onlineIds.has(m.id)),
+        subtitle: `${members.length + 1} members`,
+        typingUsers: [],
+        members: [
+          { id: 'me', name: user.displayName, role: 'ADMIN', avatar: user.avatar, online: true },
+          ...members,
+        ],
+        messages: [],
+      }
+      setConversations((prev) => [conv, ...prev])
+      setSelectedId(conv.id)
+      setInfoOpen(false)
+      setActiveView('chats')
+    } catch {
+      // Ignore
+    }
+  }
+
+  // Loading splash while restoring saved JWT session
+  if (booting) {
+    return (
+      <div
+        className="flex h-screen w-screen items-center justify-center"
+        style={{ background: 'var(--bg-app)', color: 'var(--text-primary)' }}
+      >
+        <div
+          className="flex h-12 w-12 items-center justify-center rounded-2xl text-xl font-extrabold animate-pulse"
+          style={{ background: 'var(--accent)', color: '#fff' }}
+        >
+          J
+        </div>
+      </div>
+    )
+  }
+
+  // Strict first-time full-page registration / sign-in gate (no app chrome behind it)
+  if (!user) {
+    return <AuthPage onAuthenticated={handleAuthenticated} />
   }
 
   return (
@@ -413,7 +551,7 @@ export default function App() {
         theme={theme}
         onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
         user={user}
-        isLive={isLive}
+        isLive={true}
       />
 
       {(activeView === 'chats' || activeView === 'channels') && (
@@ -426,10 +564,10 @@ export default function App() {
             onSearch={setSearch}
             tab={tab}
             onTab={setTab}
-            onNewChat={handleNewChat}
+            onNewChat={() => setNewChatOpen(true)}
             mode={activeView}
-            isLive={isLive}
-            onOpenAuth={() => setAuthOpen(true)}
+            isLive={true}
+            onOpenAuth={() => {}}
           />
           {infoOpen && selectedConv ? (
             <InfoDrawer
@@ -445,7 +583,7 @@ export default function App() {
               }}
               onClearChat={handleClearChat}
               onDeleteChat={handleDeleteChat}
-              onExitGroup={handleExitGroup}
+              onExitGroup={handleDeleteChat}
               isBlocked={isSelectedBlocked}
               onToggleBlock={handleToggleBlock}
             />
@@ -474,7 +612,7 @@ export default function App() {
               onSetMute={handleSetMute}
               onClearChat={handleClearChat}
               onDeleteChat={handleDeleteChat}
-              onExitGroup={handleExitGroup}
+              onExitGroup={handleDeleteChat}
               onToggleBlock={handleToggleBlock}
               onOpenWallpaperSettings={() => setActiveView('settings')}
             />
@@ -482,10 +620,12 @@ export default function App() {
         </>
       )}
 
-      {activeView === 'contacts' && <ContactsView onStartChat={handleStartChatWithContact} />}
+      {activeView === 'contacts' && (
+        <ContactsView contacts={contacts} onStartChat={handleStartChatWithContact} />
+      )}
       {activeView === 'starred' && <StarredView conversations={conversations} />}
       {activeView === 'profile' && (
-        <ProfileView user={user} isLive={isLive} onUpdateProfile={handleUpdateProfile} />
+        <ProfileView user={user} onUpdateProfile={handleUpdateProfile} onLogout={handleLogout} />
       )}
       {activeView === 'settings' && (
         <SettingsView
@@ -513,21 +653,15 @@ export default function App() {
           onUpdatePrefs={(patch) => setPrefs((p) => ({ ...p, ...patch }))}
           blockedNames={blockedNames}
           onUnblockName={(name) => setBlockedNames((prev) => prev.filter((n) => n !== name))}
-          isLive={isLive}
-          onOpenAuth={() => setAuthOpen(true)}
           onOpenProfile={() => setActiveView('profile')}
+          onLogout={handleLogout}
         />
       )}
 
       <AnimatePresence>
-        {authOpen && (
-          <AuthModal
-            onClose={() => setAuthOpen(false)}
-            onAuthenticated={handleAuthenticated}
-          />
-        )}
         {newChatOpen && (
           <NewChatModal
+            contacts={contacts}
             onClose={() => setNewChatOpen(false)}
             onStartDm={handleStartChatWithContact}
             onCreateGroup={handleCreateGroup}

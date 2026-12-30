@@ -43,8 +43,8 @@ public class AuthService {
                 .orElseThrow(() -> new NotFoundException("Organization not found: " + request.organizationSlug()));
 
         String normalizedEmail = request.email().trim().toLowerCase();
-        if (userRepository.existsByOrganizationIdAndEmailIgnoreCase(org.getId(), normalizedEmail)) {
-            throw new ConflictException("Email already registered in this organization");
+        if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+            throw new ConflictException("An account with this email already exists. Please sign in instead.");
         }
 
         // First user in an organization becomes ADMIN automatically; subsequent users start as MEMBER

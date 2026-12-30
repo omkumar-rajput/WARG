@@ -8,7 +8,7 @@ import {
   Image as ImageIcon,
   Bell,
   Shield,
-  Server,
+  LogOut,
   Sun,
   Moon,
   Upload,
@@ -84,9 +84,8 @@ export default function SettingsView({
   onUpdatePrefs,
   blockedNames,
   onUnblockName,
-  isLive,
-  onOpenAuth,
   onOpenProfile,
+  onLogout,
 }) {
   const [page, setPage] = useState('menu')
   const fileRef = useRef(null)
@@ -165,7 +164,7 @@ export default function SettingsView({
                 <MenuRow icon={ImageIcon} title="Chat Wallpaper" subtitle="Live preview, custom photo, blur & dim" onClick={() => setPage('wallpaper')} />
                 <MenuRow icon={Bell} title="Notifications" subtitle="Sounds, alerts & message previews" onClick={() => setPage('notifications')} />
                 <MenuRow icon={Shield} title="Privacy & Blocked Users" subtitle={`Read status, typing indicator & ${blockedNames.length} blocked`} onClick={() => setPage('privacy')} />
-                <MenuRow icon={Server} title="Backend Connection" subtitle={isLive ? 'Connected (:8088)' : 'Sign in to sync your workspace'} onClick={onOpenAuth} />
+                <MenuRow icon={LogOut} title="Log Out" subtitle={`Signed in as ${user.email}`} onClick={onLogout} />
               </div>
             </motion.div>
           ) : (
