@@ -1,5 +1,7 @@
-<!-- Top Animated Obsidian & Gold Wave Banner -->
-<img width="100%" src="https://capsule-render.vercel.app/api?type=waving&color=0:090a0d,50:171922,100:262015&height=170&section=header&text=WARG&fontSize=64&fontColor=c9a96e&fontAlignY=38&desc=Distributed%20Real-Time%20Messaging%20%26%20Presence%20Platform&descSize=16&descColor=e6d3ad&descAlignY=62&animation=fadeIn" alt="WARG Header Banner" />
+<!-- Custom Repo-Hosted Obsidian & Gold Banner (always loads reliably on GitHub) -->
+<p align="center">
+  <img src="docs/warg-banner.svg" alt="WARG Banner" width="100%" />
+</p>
 
 <div align="center">
 
@@ -36,24 +38,24 @@
 
 <br />
 
-<img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=500&size=13&duration=3500&pause=1400&color=A6A29A&center=true&vCenter=true&width=760&lines=Open+to+Paid+Java+Backend+Internships+%E2%80%A2+Spring+Boot+%E2%80%A2+Distributed+Systems;100%25+Zero-Cost+Cloud+Deployment+(GitHub+Pages+%2B+Render+%2B+Neon+%2B+Upstash)" alt="Internship Status" />
+<img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=500&size=13&duration=3500&pause=1400&color=A6A29A&center=true&vCenter=true&width=760&lines=Java+21+%E2%80%A2+Spring+Boot+3+%E2%80%A2+WebSockets+%E2%80%A2+Redis+Pub%2FSub+%E2%80%A2+PostgreSQL;100%25+Zero-Cost+Cloud+Deployment+(GitHub+Pages+%2B+Render+%2B+Neon+%2B+Upstash)" alt="Stack Summary" />
 
 </div>
 
 ---
 
-## 🎯 Recruiter / Hiring Manager TL;DR (30 Seconds)
+## ⚡ Project Overview
 
-**WARG** is a **production-style, multi-tenant real-time chat and presence server** built from scratch in **Java 21 & Spring Boot 3** — modeling the core messaging architecture behind WhatsApp, Slack, and Discord.
+**WARG** is a **production-style, multi-tenant real-time chat and presence platform** built from scratch in **Java 21 & Spring Boot 3** — modeling the core messaging architecture behind WhatsApp, Slack, and Discord.
 
-| What You Can Verify Right Now | Link |
+| Live Environment & Source | Link |
 | :--- | :--- |
-| **Live Public App** *(React + Vite on GitHub Pages)* | [omkumar-rajput.github.io/WARG](https://omkumar-rajput.github.io/WARG/) |
+| **Live Web App** *(React + Vite on GitHub Pages)* | [omkumar-rajput.github.io/WARG](https://omkumar-rajput.github.io/WARG/) |
 | **Live Cloud Backend** *(Spring Boot 3 Docker on Render)* | `https://warg-chat-backend.onrender.com` |
 | **Automated CI** *(JDK 21 Maven tests on every push)* | [GitHub Actions → Backend CI](https://github.com/omkumar-rajput/WARG/actions/workflows/ci.yml) |
 | **Commit History** *(50+ sequential engineering commits)* | [View Commits](https://github.com/omkumar-rajput/WARG/commits/main) |
 
-> **Why I built this:** Instead of building another basic CRUD to-do app, I engineered WARG to deeply master **Java 21 concurrency (Virtual Threads)**, **stateless distributed security (JWT + RBAC)**, **real-time WebSocket/STOMP routing**, **Redis Pub/Sub cross-node fan-out**, **composite-indexed PostgreSQL cursor pagination**, **Flyway schema migrations**, and **Docker/Nginx horizontal scaling** — deployed live at **₹0 cost**.
+> Engineered with **Java 21 concurrency (Virtual Threads)**, **stateless distributed security (JWT + RBAC)**, **real-time WebSocket/STOMP routing**, **Redis Pub/Sub cross-node fan-out**, **composite-indexed PostgreSQL cursor pagination**, **Flyway schema migrations**, and **Docker/Nginx horizontal scaling** — deployed live at **₹0 cost**.
 
 ---
 
@@ -311,7 +313,7 @@ sequenceDiagram
 
 ---
 
-## 💡 Interview Q&A Cheat Sheet
+## 💡 Architecture Q&A
 
 <details>
 <summary><strong>Q: Why not use HTTP sessions for authentication?</strong></summary>
@@ -382,13 +384,7 @@ k6 run -e BASE_URL=http://localhost:8088 loadtest/chat-load-test.js
 
 ### Crafted with ☕ &amp; Java 21 by **[Omkumar Rajput](https://github.com/omkumar-rajput)**
 
-**Computer Engineering Student · Aspiring Java Backend Engineer**
-*Open to paid Java / Spring Boot backend internships!*
-
 [![GitHub](https://img.shields.io/badge/GitHub-omkumar--rajput-090a0d?style=for-the-badge&logo=github&logoColor=c9a96e)](https://github.com/omkumar-rajput)
 [![Live App](https://img.shields.io/badge/Try_WARG_Live-c9a96e?style=for-the-badge&logo=sparkles&logoColor=090a0d)](https://omkumar-rajput.github.io/WARG/)
 
 </div>
-
-<!-- Bottom Animated Wave Footer -->
-<img width="100%" src="https://capsule-render.vercel.app/api?type=waving&color=0:262015,50:171922,100:090a0d&height=110&section=footer" alt="WARG Footer Banner" />

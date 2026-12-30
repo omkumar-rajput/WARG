@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 220" width="1200" height="220">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090a0d"/>
+      <stop offset="52%" stop-color="#141720"/>
+      <stop offset="100%" stop-color="#221c12"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#9e7a3d" stop-opacity="0.2"/>
+      <stop offset="28%" stop-color="#e6d3ad"/>
+      <stop offset="50%" stop-color="#c9a96e"/>
+      <stop offset="72%" stop-color="#e6d3ad"/>
+      <stop offset="100%" stop-color="#9e7a3d" stop-opacity="0.2"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="48%" r="48%">
+      <stop offset="0%" stop-color="#c9a96e" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#090a0d" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1200" height="220" rx="16" fill="url(#bg)"/>
+  <rect width="1200" height="220" rx="16" fill="url(#glow)"/>
+  <rect x="1" y="1" width="1198" height="218" rx="15" fill="none" stroke="#c9a96e" stroke-opacity="0.22" stroke-width="1.5"/>
+
+  <!-- Subtle astrolabe rings -->
+  <circle cx="600" cy="110" r="185" fill="none" stroke="#c9a96e" stroke-opacity="0.10" stroke-width="1" stroke-dasharray="6 10"/>
+  <circle cx="600" cy="110" r="135" fill="none" stroke="#c9a96e" stroke-opacity="0.13" stroke-width="1"/>
+  <circle cx="600" cy="110" r="88" fill="none" stroke="#c9a96e" stroke-opacity="0.08" stroke-width="1" stroke-dasharray="2 8"/>
+
+  <!-- Left & right ornamental lines -->
+  <line x1="80" y1="110" x2="380" y2="110" stroke="url(#gold)" stroke-width="1" opacity="0.45"/>
+  <line x1="820" y1="110" x2="1120" y2="110" stroke="url(#gold)" stroke-width="1" opacity="0.45"/>
+
+  <!-- Wordmark -->
+  <text x="600" y="112" text-anchor="middle" font-family="Cinzel, Georgia, serif" font-size="68" font-weight="700" letter-spacing="18" fill="url(#gold)">WARG</text>
+  <text x="600" y="152" text-anchor="middle" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="14" font-weight="500" letter-spacing="4" fill="#c7bfb0">DISTRIBUTED REAL-TIME MESSAGING &amp; PRESENCE PLATFORM</text>
+</svg>
