@@ -66,7 +66,7 @@ function AstrolabeRings() {
 export default function AuthPage({ onAuthenticated }) {
   const [mode, setMode] = useState('register') // 'register' | 'login' | 'org'
   const [otpStep, setOtpStep] = useState(false)
-  const [orgSlug, setOrgSlug] = useState('apex-jee')
+  const [orgSlug, setOrgSlug] = useState('')
   const [orgName, setOrgName] = useState('')
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
@@ -406,7 +406,7 @@ export default function AuthPage({ onAuthenticated }) {
                       required
                       value={orgSlug}
                       onChange={(e) => setOrgSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
-                      placeholder="apex-jee"
+                      placeholder="my-workspace"
                       className="w-full border bg-[#13161d] px-3.5 py-2.5 font-mono text-sm text-[#f3efe6] placeholder-[#52545c] outline-none transition-colors focus:border-[#c9a96e]"
                       style={{ borderColor: 'rgba(201,169,110,0.16)', borderRadius: '6px' }}
                     />
