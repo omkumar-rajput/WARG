@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react'
 import { motion } from 'framer-motion'
-import { Star, Bell, ShieldCheck, MessageSquare, Camera, Check, Search } from 'lucide-react'
-import { CONTACTS, INITIAL_NOTIFICATIONS } from '../data/mockData'
+import { Star, ShieldCheck, MessageSquare, Camera, Check, Search } from 'lucide-react'
+import { CONTACTS } from '../data/mockData'
 
 export function ContactsView({ onStartChat }) {
   const [query, setQuery] = useState('')
@@ -120,37 +120,6 @@ export function StarredView({ conversations }) {
                 <span className="font-mono">{m.time}</span>
               </div>
               <p className="text-sm leading-relaxed">{m.content}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-    </main>
-  )
-}
-
-export function NotificationsView() {
-  return (
-    <main className="flex-1 overflow-y-auto px-6 py-8">
-      <div className="mx-auto max-w-3xl">
-        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2 mb-6">
-          <Bell className="h-5 w-5" style={{ color: 'var(--accent)' }} />
-          Activity Feed
-        </h1>
-        <div className="space-y-2.5">
-          {INITIAL_NOTIFICATIONS.map((n) => (
-            <div
-              key={n.id}
-              className="flex items-center justify-between rounded-2xl border p-4"
-              style={{
-                background: 'var(--bg-pane)',
-                borderColor: n.unread ? 'rgb(var(--accent-rgb) / 0.35)' : 'var(--border-subtle)',
-              }}
-            >
-              <div>
-                <p className="text-sm font-semibold">{n.title}</p>
-                <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{n.detail}</p>
-              </div>
-              <span className="font-mono text-[11px]" style={{ color: 'var(--text-muted)' }}>{n.time}</span>
             </div>
           ))}
         </div>

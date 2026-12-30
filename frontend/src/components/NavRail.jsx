@@ -4,7 +4,6 @@ import {
   Hash,
   Users,
   Star,
-  Bell,
   User,
   Settings,
   Sun,
@@ -17,7 +16,6 @@ const NAV_ITEMS = [
   { id: 'channels', label: 'Channels', icon: Hash },
   { id: 'contacts', label: 'Contacts', icon: Users },
   { id: 'starred', label: 'Starred', icon: Star },
-  { id: 'notifications', label: 'Activity', icon: Bell, badge: 2 },
 ]
 
 export default function NavRail({ activeView, onSelect, theme, onToggleTheme, user, isLive }) {
