@@ -22,17 +22,22 @@ export default function ConversationList({
   isLive,
   onOpenAuth,
 }) {
-  const filtered = conversations.filter((c) => {
-    if (mode === 'channels' && c.type !== 'GROUP') return false
-    if (tab === 'pinned' && !c.pinned) return false
-    if (tab === 'unread' && !(c.unread > 0)) return false
-    if (search.trim()) {
-      const q = search.toLowerCase()
-      const last = c.messages[c.messages.length - 1]?.content || ''
-      return c.name.toLowerCase().includes(q) || last.toLowerCase().includes(q)
-    }
-    return true
-  })
+  const filtered = conversations
+    .filter((c) => {
+      if (mode === 'channels' && c.type !== 'GROUP') return false
+      if (tab === 'pinned' && !c.pinned) return false
+      if (tab === 'unread' && !(c.unread > 0)) return false
+      if (search.trim()) {
+        const q = search.toLowerCase()
+        const last = c.messages[c.messages.length - 1]?.content || c.lastMessage || ''
+        return c.name.toLowerCase().includes(q) || last.toLowerCase().includes(q)
+      }
+      return true
+    })
+    .sort((a, b) => {
+      if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1
+      return (b.lastMessageAt || 0) - (a.lastMessageAt || 0)
+    })
 
   return (
     <section
@@ -128,6 +133,18 @@ export default function ConversationList({
             filtered.map((conv) => {
               const active = conv.id === selectedId
               const last = conv.messages[conv.messages.length - 1]
+              const previewText = last?.deletedForEveryone
+                ? '🚫 This message was deleted'
+                : last?.kind === 'voice'
+                  ? `🎤 Voice note (${last.duration})`
+                  : last?.kind === 'image'
+                    ? `🖼️ ${last.imageTitle}`
+                    : last?.kind === 'gif'
+                      ? `GIF • ${last.gif?.title}`
+                      : last?.content || conv.lastMessage || 'No messages yet'
+              const previewTime = last?.time || conv.lastMessageTime || ''
+              const isLastFromMe = last ? last.senderId === 'me' && !last.deletedForEveryone : Boolean(conv.lastMessageIsMe)
+              const lastStatus = last?.status || conv.lastMessageStatus || 'delivered'
               return (
                 <motion.button
                   key={conv.id}
@@ -174,7 +191,7 @@ export default function ConversationList({
                         )}
                       </span>
                       <span className="shrink-0 font-mono text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                        {last?.time || ''}
+                        {previewTime}
                       </span>
                     </div>
 
@@ -191,20 +208,8 @@ export default function ConversationList({
                           </span>
                         ) : (
                           <span className="flex items-center gap-1 truncate">
-                            {last?.senderId === 'me' && !last?.deletedForEveryone && (
-                              <ReadStatus status={last.status} size={16} />
-                            )}
-                            <span className="truncate">
-                              {last?.deletedForEveryone
-                                ? '🚫 This message was deleted'
-                                : last?.kind === 'voice'
-                                ? `🎤 Voice note (${last.duration})`
-                                : last?.kind === 'image'
-                                  ? `🖼️ ${last.imageTitle}`
-                                  : last?.kind === 'gif'
-                                    ? `GIF • ${last.gif?.title}`
-                                    : last?.content || 'No messages yet'}
-                            </span>
+                            {isLastFromMe && <ReadStatus status={lastStatus} size={16} />}
+                            <span className="truncate">{previewText}</span>
                           </span>
                         )}
                       </p>

@@ -24,7 +24,9 @@ import java.util.UUID;
 @Component
 public class StompJwtChannelInterceptor implements ChannelInterceptor {
 
-    private static final String TOPIC_PREFIX = "/topic/conversations/";
+    private static final String CONV_TOPIC_PREFIX = "/topic/conversations/";
+    private static final String USER_TOPIC_PREFIX = "/topic/users/";
+    private static final String ORG_TOPIC_PREFIX = "/topic/orgs/";
 
     private final JwtService jwtService;
     private final ConversationService conversationService;
@@ -68,7 +70,7 @@ public class StompJwtChannelInterceptor implements ChannelInterceptor {
 
     private void authorizeSubscribe(StompHeaderAccessor accessor) {
         String destination = accessor.getDestination();
-        if (destination == null || !destination.startsWith(TOPIC_PREFIX)) {
+        if (destination == null || !destination.startsWith("/topic/")) {
             return;
         }
 
@@ -77,10 +79,30 @@ public class StompJwtChannelInterceptor implements ChannelInterceptor {
             throw new MessagingException("Authentication required to subscribe");
         }
 
-        String rawId = destination.substring(TOPIC_PREFIX.length()).split("/")[0];
         try {
-            UUID conversationId = UUID.fromString(rawId);
-            conversationService.requireMembership(user, conversationId);
+            if (destination.startsWith(CONV_TOPIC_PREFIX)) {
+                String rawId = destination.substring(CONV_TOPIC_PREFIX.length()).split("/")[0];
+                UUID conversationId = UUID.fromString(rawId);
+                conversationService.requireMembership(user, conversationId);
+                return;
+            }
+            if (destination.startsWith(USER_TOPIC_PREFIX)) {
+                String rawId = destination.substring(USER_TOPIC_PREFIX.length()).split("/")[0];
+                UUID targetUserId = UUID.fromString(rawId);
+                if (!user.userId().equals(targetUserId)) {
+                    throw new MessagingException("Access denied for user topic: " + destination);
+                }
+                return;
+            }
+            if (destination.startsWith(ORG_TOPIC_PREFIX)) {
+                String rawId = destination.substring(ORG_TOPIC_PREFIX.length()).split("/")[0];
+                UUID targetOrgId = UUID.fromString(rawId);
+                if (!user.organizationId().equals(targetOrgId)) {
+                    throw new MessagingException("Access denied for org topic: " + destination);
+                }
+                return;
+            }
+            throw new MessagingException("Unauthorized destination: " + destination);
         } catch (IllegalArgumentException | ForbiddenException | NotFoundException ex) {
             throw new MessagingException("Access denied for destination: " + destination);
         }

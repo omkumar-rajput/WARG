@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
-import { AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
+import { X } from 'lucide-react'
 import { ACCENT_THEMES, WALLPAPERS } from './data/mockData'
 import { createStompClient, api, getSavedToken, saveToken } from './lib/api'
 import AuthPage from './components/AuthPage'
@@ -24,18 +25,114 @@ function initials(name) {
   return name.slice(0, 2).toUpperCase()
 }
 
-function mapMessageFromApi(msg, currentUserId) {
+function isConvMuted(conv) {
+  return Boolean(
+    conv?.mutedUntil === 'always' ||
+      (typeof conv?.mutedUntil === 'number' && conv.mutedUntil > Date.now()),
+  )
+}
+
+function playMessageChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext
+    if (!AudioCtx) return
+    const ctx = new AudioCtx()
+    const now = ctx.currentTime
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(660, now)
+    osc.frequency.exponentialRampToValueAtTime(880, now + 0.08)
+    gain.gain.setValueAtTime(0.001, now)
+    gain.gain.exponentialRampToValueAtTime(0.07, now + 0.02)
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22)
+    osc.connect(gain)
+    gain.connect(ctx.destination)
+    osc.start(now)
+    osc.stop(now + 0.24)
+    setTimeout(() => ctx.close().catch(() => {}), 350)
+  } catch {
+    // Browser autoplay policy may block until first user gesture
+  }
+}
+
+function mapMessageFromApi(msg, currentUserId, defaultStatus = 'delivered') {
   return {
     id: msg.id,
+    clientMsgId: msg.clientMsgId || null,
     senderId: msg.senderId === currentUserId ? 'me' : msg.senderId,
     senderName: msg.senderName,
     avatar: initials(msg.senderName),
     content: msg.content,
     time: formatTime(msg.createdAt),
     date: 'Today',
-    status: 'delivered',
+    status: defaultStatus,
     reactions: {},
   }
+}
+
+function mapConversationFromApi(c, me, mappedContacts, onlineSet) {
+  const otherMemberIds = (c.memberIds || []).filter((id) => id !== me.id)
+  const otherContact =
+    c.type === 'DIRECT'
+      ? mappedContacts.find((u) => otherMemberIds.includes(u.id))
+      : null
+  const displayName =
+    c.type === 'GROUP'
+      ? c.name || 'Group'
+      : otherContact?.name || 'Direct chat'
+  const convMembers =
+    c.type === 'GROUP'
+      ? [
+          { id: 'me', name: me.displayName, role: me.role, avatar: initials(me.displayName), online: true },
+          ...mappedContacts.filter((u) => otherMemberIds.includes(u.id)),
+        ]
+      : [
+          { id: 'me', name: me.displayName, role: me.role, avatar: initials(me.displayName), online: true },
+          ...(otherContact ? [otherContact] : []),
+        ]
+  const isOnline =
+    c.type === 'GROUP'
+      ? otherMemberIds.some((id) => onlineSet.has(id))
+      : Boolean(otherContact && onlineSet.has(otherContact.id))
+  const lastAtMs = c.lastMessageAt ? new Date(c.lastMessageAt).getTime() : c.createdAt ? new Date(c.createdAt).getTime() : 0
+
+  return {
+    id: c.id,
+    type: c.type,
+    name: displayName,
+    readOnly: Boolean(c.readOnly),
+    otherUserId: otherContact?.id || null,
+    memberIds: c.memberIds || [],
+    avatar: initials(displayName),
+    grad: '',
+    pinned: false,
+    unread: 0,
+    online: isOnline,
+    subtitle: c.type === 'GROUP' ? `${convMembers.length} members` : isOnline ? 'Online' : 'Offline',
+    typingUsers: [],
+    members: convMembers,
+    messages: [],
+    lastMessage: c.lastMessage || '',
+    lastMessageIsMe: Boolean(c.lastMessage && c.lastMessageSenderId === me.id),
+    lastMessageStatus: 'delivered',
+    lastMessageTime: c.lastMessage ? formatTime(c.lastMessageAt) : '',
+    lastMessageAt: lastAtMs,
+  }
+}
+
+function dedupeConversations(list) {
+  const seenIds = new Set()
+  const seenDirectPartners = new Set()
+  return list.filter((conv) => {
+    if (seenIds.has(conv.id)) return false
+    seenIds.add(conv.id)
+    if (conv.type === 'DIRECT' && conv.otherUserId) {
+      if (seenDirectPartners.has(conv.otherUserId)) return false
+      seenDirectPartners.add(conv.otherUserId)
+    }
+    return true
+  })
 }
 
 export default function App() {
@@ -81,11 +178,190 @@ export default function App() {
   const [tab, setTab] = useState('all')
   const [infoOpen, setInfoOpen] = useState(false)
   const [newChatOpen, setNewChatOpen] = useState(false)
+  const [toasts, setToasts] = useState([])
 
   const stompRef = useRef(null)
-  const subRef = useRef(null)
-  const readSubRef = useRef(null)
+  const userSubRef = useRef(null)
+  const presenceSubRef = useRef(null)
   const [stompConnected, setStompConnected] = useState(false)
+
+  // Always-fresh refs so persistent STOMP listeners never suffer stale closures
+  const userRef = useRef(user)
+  const contactsRef = useRef(contacts)
+  const onlineIdsRef = useRef(onlineIds)
+  const conversationsRef = useRef(conversations)
+  const selectedIdRef = useRef(selectedId)
+  const activeViewRef = useRef(activeView)
+  const prefsRef = useRef(prefs)
+  const blockedNamesRef = useRef(blockedNames)
+  const typingTimersRef = useRef(new Map())
+  const toastTimersRef = useRef(new Map())
+
+  useEffect(() => { userRef.current = user }, [user])
+  useEffect(() => { contactsRef.current = contacts }, [contacts])
+  useEffect(() => { onlineIdsRef.current = onlineIds }, [onlineIds])
+  useEffect(() => { conversationsRef.current = conversations }, [conversations])
+  useEffect(() => { selectedIdRef.current = selectedId }, [selectedId])
+  useEffect(() => { activeViewRef.current = activeView }, [activeView])
+  useEffect(() => { prefsRef.current = prefs }, [prefs])
+  useEffect(() => { blockedNamesRef.current = blockedNames }, [blockedNames])
+
+  const dismissToast = useCallback((id) => {
+    clearTimeout(toastTimersRef.current.get(id))
+    toastTimersRef.current.delete(id)
+    setToasts((prev) => prev.filter((t) => t.id !== id))
+  }, [])
+
+  const pushToast = useCallback((toast) => {
+    const id = toast.id || `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    setToasts((prev) => [{ ...toast, id }, ...prev.filter((t) => t.conversationId !== toast.conversationId)].slice(0, 3))
+    clearTimeout(toastTimersRef.current.get(id))
+    const timer = setTimeout(() => dismissToast(id), 4500)
+    toastTimersRef.current.set(id, timer)
+  }, [dismissToast])
+
+  // Apply an online/offline flag instantaneously to onlineIds, contacts, and conversations
+  const applyPresenceUpdate = useCallback((targetUserId, isOnline) => {
+    if (!targetUserId) return
+    setOnlineIds((prev) => {
+      if (prev.has(targetUserId) === isOnline) return prev
+      const next = new Set(prev)
+      if (isOnline) next.add(targetUserId)
+      else next.delete(targetUserId)
+      return next
+    })
+    setContacts((prev) =>
+      prev.map((c) =>
+        c.id === targetUserId ? { ...c, online: isOnline, status: isOnline ? 'Online' : 'Offline' } : c,
+      ),
+    )
+    setConversations((prev) => {
+      const meId = userRef.current?.id
+      return prev.map((conv) => {
+        if (conv.type === 'DIRECT' && conv.otherUserId === targetUserId) {
+          return { ...conv, online: isOnline, subtitle: isOnline ? 'Online' : 'Offline' }
+        }
+        if (conv.type === 'GROUP' && (conv.memberIds || []).includes(targetUserId)) {
+          const nextOnline = isOnline
+            ? true
+            : (conv.memberIds || []).some(
+                (id) => id !== meId && id !== targetUserId && onlineIdsRef.current.has(id),
+              )
+          return { ...conv, online: nextOnline }
+        }
+        return conv
+      })
+    })
+  }, [])
+
+  const markUserOnlineInstant = useCallback((targetUserId) => {
+    applyPresenceUpdate(targetUserId, true)
+  }, [applyPresenceUpdate])
+
+  const emitReadReceipt = useCallback((convId, messageId) => {
+    if (!convId || !messageId || !prefsRef.current.readReceipts) return
+    if (stompRef.current?.connected) {
+      stompRef.current.publish({
+        destination: `/app/conversations/${convId}/read`,
+        body: JSON.stringify({ messageId }),
+      })
+    }
+  }, [])
+
+  const setTypingState = useCallback((convId, senderUserId, senderEmail, isTyping) => {
+    const contact = contactsRef.current.find((c) => c.id === senderUserId)
+    const displayName = contact?.name || (senderEmail ? senderEmail.split('@')[0] : 'Someone')
+    const shortName = displayName.charAt(0).toUpperCase() + displayName.slice(1)
+    const timerKey = `${convId}:${senderUserId}`
+
+    clearTimeout(typingTimersRef.current.get(timerKey))
+    typingTimersRef.current.delete(timerKey)
+
+    setConversations((prev) =>
+      prev.map((c) => {
+        if (c.id !== convId) return c
+        const current = c.typingUsers || []
+        const next = isTyping
+          ? current.includes(shortName)
+            ? current
+            : [...current, shortName]
+          : current.filter((n) => n !== shortName)
+        return next.length === current.length && next.every((n, i) => n === current[i])
+          ? c
+          : { ...c, typingUsers: next }
+      }),
+    )
+
+    if (isTyping) {
+      // Auto-clear after 4s so dropped packets never leave "typing..." stuck
+      const timer = setTimeout(() => {
+        typingTimersRef.current.delete(timerKey)
+        setConversations((prev) =>
+          prev.map((c) =>
+            c.id === convId
+              ? { ...c, typingUsers: (c.typingUsers || []).filter((n) => n !== shortName) }
+              : c,
+          ),
+        )
+      }, 4000)
+      typingTimersRef.current.set(timerKey, timer)
+    }
+  }, [])
+
+  const refreshConversations = useCallback(async () => {
+    const me = userRef.current
+    if (!me) return
+    const [usersList, convList, onlineList] = await Promise.all([
+      api.listUsers().catch(() => null),
+      api.listConversations().catch(() => null),
+      api.onlineUsers().catch(() => null),
+    ])
+
+    const onlineSet = onlineList ? new Set(onlineList) : onlineIdsRef.current
+    if (onlineList) setOnlineIds(onlineSet)
+
+    let mappedContacts = contactsRef.current
+    if (usersList) {
+      mappedContacts = usersList
+        .filter((u) => u.id !== me.id)
+        .map((u) => ({
+          id: u.id,
+          name: u.displayName,
+          email: u.email,
+          role: u.role,
+          avatar: initials(u.displayName),
+          grad: '',
+          online: onlineSet.has(u.id),
+          status: onlineSet.has(u.id) ? 'Online' : 'Offline',
+        }))
+      setContacts(mappedContacts)
+    }
+
+    if (convList) {
+      setConversations((prev) => {
+        const prevMap = new Map(prev.map((c) => [c.id, c]))
+        const merged = convList.map((c) => {
+          const fresh = mapConversationFromApi(c, me, mappedContacts, onlineSet)
+          const existing = prevMap.get(c.id)
+          if (!existing) return fresh
+          return {
+            ...fresh,
+            pinned: existing.pinned,
+            mutedUntil: existing.mutedUntil,
+            unread: existing.unread,
+            typingUsers: existing.typingUsers || [],
+            messages: existing.messages || [],
+            photoUrl: existing.photoUrl,
+            description: existing.description,
+            lastMessage: fresh.lastMessage || existing.lastMessage,
+            lastMessageTime: fresh.lastMessageTime || existing.lastMessageTime,
+            lastMessageAt: Math.max(fresh.lastMessageAt || 0, existing.lastMessageAt || 0),
+          }
+        })
+        return dedupeConversations(merged)
+      })
+    }
+  }, [])
 
   const selectedConv = useMemo(
     () => conversations.find((c) => c.id === selectedId) || null,
@@ -176,70 +452,26 @@ export default function App() {
       }))
     setContacts(mappedContacts)
 
-    const mappedConvs = convList.map((c) => {
-      const otherMemberIds = (c.memberIds || []).filter((id) => id !== me.id)
-      const otherContact =
-        c.type === 'DIRECT'
-          ? mappedContacts.find((u) => otherMemberIds.includes(u.id))
-          : null
-      const displayName =
-        c.type === 'GROUP'
-          ? c.name || 'Group'
-          : otherContact?.name || 'Direct chat'
-      const convMembers =
-        c.type === 'GROUP'
-          ? [
-              { id: 'me', name: me.displayName, role: me.role, avatar: initials(me.displayName), online: true },
-              ...mappedContacts.filter((u) => otherMemberIds.includes(u.id)),
-            ]
-          : [
-              { id: 'me', name: me.displayName, role: me.role, avatar: initials(me.displayName), online: true },
-              ...(otherContact ? [otherContact] : []),
-            ]
-      const isOnline =
-        c.type === 'GROUP'
-          ? otherMemberIds.some((id) => onlineSet.has(id))
-          : Boolean(otherContact && onlineSet.has(otherContact.id))
-
-      return {
-        id: c.id,
-        type: c.type,
-        name: displayName,
-        readOnly: Boolean(c.readOnly),
-        otherUserId: otherContact?.id || null,
-        memberIds: c.memberIds || [],
-        avatar: initials(displayName),
-        grad: '',
-        pinned: false,
-        unread: 0,
-        online: isOnline,
-        subtitle: c.type === 'GROUP' ? `${convMembers.length} members` : isOnline ? 'Online' : 'Offline',
-        typingUsers: [],
-        members: convMembers,
-        messages: [],
-      }
-    })
-    // Keep only the first/most-recent conversation entry per DIRECT partner to prevent duplicate sidebar rows
-    const seenDirectPartners = new Set()
-    const dedupedConvs = mappedConvs.filter((conv) => {
-      if (conv.type !== 'DIRECT' || !conv.otherUserId) return true
-      if (seenDirectPartners.has(conv.otherUserId)) return false
-      seenDirectPartners.add(conv.otherUserId)
-      return true
-    })
+    const dedupedConvs = dedupeConversations(
+      convList.map((c) => mapConversationFromApi(c, me, mappedContacts, onlineSet)),
+    )
 
     setConversations(dedupedConvs)
     setSelectedId((prev) => prev || dedupedConvs[0]?.id || null)
 
-    // Keep Redis presence heartbeat alive + track WebSocket connection state
+    // Keep Redis presence alive & open a single low-latency STOMP WebSocket connection
     api.heartbeat().catch(() => {})
     if (stompRef.current) stompRef.current.deactivate()
     setStompConnected(false)
-    const client = createStompClient(activeToken, () => {
-      setStompConnected(true)
-      client.publish({ destination: '/app/presence/heartbeat' })
+    const client = createStompClient(activeToken, {
+      onConnect: () => {
+        setStompConnected(true)
+        client.publish({ destination: '/app/presence/heartbeat' })
+      },
+      onDisconnect: () => {
+        setStompConnected(false)
+      },
     })
-    client.onDisconnect = () => setStompConnected(false)
     client.activate()
     stompRef.current = client
   }, [])
@@ -273,37 +505,14 @@ export default function App() {
       .finally(() => setBooting(false))
   }, [loadWorkspace])
 
-  // Helper to mark a specific user online instantaneously (on message/read receipt)
-  const markUserOnlineInstant = useCallback((targetUserId) => {
-    if (!targetUserId) return
-    setOnlineIds((prev) => {
-      if (prev.has(targetUserId)) return prev
-      const next = new Set(prev)
-      next.add(targetUserId)
-      return next
-    })
-    setContacts((prev) =>
-      prev.map((c) => (c.id === targetUserId ? { ...c, online: true, status: 'Online' } : c)),
-    )
-    setConversations((prev) =>
-      prev.map((conv) => {
-        if (conv.type === 'DIRECT' && conv.otherUserId === targetUserId) {
-          return { ...conv, online: true, subtitle: 'Online' }
-        }
-        if ((conv.memberIds || []).includes(targetUserId)) {
-          return { ...conv, online: true }
-        }
-        return conv
-      }),
-    )
-  }, [])
-
-  // Real-time presence sync (heartbeat + pull every 3s, plus instant on tab focus / visibility)
+  // Low-overhead WebSocket presence keepalive + instant mobile lock / pagehide offline signal
   useEffect(() => {
     if (!user) return
     let active = true
+    const isTouchDevice =
+      typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches
 
-    const syncPresence = async () => {
+    const syncPresenceRest = async () => {
       try {
         await api.heartbeat()
         const onlineList = await api.onlineUsers()
@@ -332,21 +541,64 @@ export default function App() {
       }
     }
 
-    syncPresence()
-    const interval = setInterval(syncPresence, 3000)
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') syncPresence()
+    // Over WebSocket: zero-HTTP keepalive every 8s keeps 15s Redis TTL warm
+    const keepalive = setInterval(() => {
+      if (stompRef.current?.connected) {
+        stompRef.current.publish({ destination: '/app/presence/heartbeat' })
+      } else if (document.visibilityState === 'visible') {
+        syncPresenceRest()
+      }
+    }, 8000)
+
+    const markThisDeviceOffline = () => {
+      if (stompRef.current?.connected) {
+        try {
+          stompRef.current.publish({ destination: '/app/presence/offline' })
+        } catch {
+          // Socket may already be closing
+        }
+      }
     }
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        // Wake back up immediately on phone unlock / returning to tab
+        if (stompRef.current && !stompRef.current.active) {
+          stompRef.current.activate()
+        } else if (stompRef.current?.connected) {
+          stompRef.current.publish({ destination: '/app/presence/heartbeat' })
+        }
+        refreshConversations()
+        const curConv = conversationsRef.current.find((c) => c.id === selectedIdRef.current)
+        const latestIncoming = curConv ? [...(curConv.messages || [])].reverse().find((m) => m.senderId !== 'me') : null
+        if (latestIncoming && activeViewRef.current === 'chats') {
+          emitReadReceipt(curConv.id, latestIncoming.id)
+        }
+      } else if (isTouchDevice) {
+        // On phones, locking screen / backgrounding immediately frees this session so teammates see Offline right away
+        markThisDeviceOffline()
+        stompRef.current?.deactivate()
+      }
+    }
+
+    const onPageHide = () => {
+      markThisDeviceOffline()
+    }
+
     document.addEventListener('visibilitychange', onVisibility)
-    window.addEventListener('focus', syncPresence)
+    window.addEventListener('focus', onVisibility)
+    window.addEventListener('pagehide', onPageHide)
+    window.addEventListener('beforeunload', onPageHide)
 
     return () => {
       active = false
-      clearInterval(interval)
+      clearInterval(keepalive)
       document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('focus', syncPresence)
+      window.removeEventListener('focus', onVisibility)
+      window.removeEventListener('pagehide', onPageHide)
+      window.removeEventListener('beforeunload', onPageHide)
     }
-  }, [user])
+  }, [user, refreshConversations, emitReadReceipt])
 
   // Load real message history from Postgres + emit read receipt when opening a chat
   useEffect(() => {
@@ -358,16 +610,32 @@ export default function App() {
       .then((page) => {
         if (cancelled) return
         const ordered = [...(page.messages || [])].reverse().map((m) => mapMessageFromApi(m, user.id))
+        const latest = ordered[ordered.length - 1]
         setConversations((prev) =>
-          prev.map((c) => (c.id === selectedId ? { ...c, messages: ordered } : c)),
+          prev.map((c) => {
+            if (c.id !== selectedId) return c
+            // Preserve any optimistic bubbles that haven't finished reconciling yet
+            const pendingOptimistic = (c.messages || []).filter((m) => m.status === 'sending')
+            const merged = [...ordered]
+            for (const opt of pendingOptimistic) {
+              if (!merged.some((m) => m.clientMsgId === opt.clientMsgId)) merged.push(opt)
+            }
+            return {
+              ...c,
+              messages: merged,
+              ...(latest
+                ? {
+                    lastMessage: latest.content,
+                    lastMessageIsMe: latest.senderId === 'me',
+                    lastMessageTime: latest.time,
+                  }
+                : {}),
+            }
+          }),
         )
-        // Acknowledge the latest incoming message so the sender sees blue ticks live
         const latestIncoming = [...ordered].reverse().find((m) => m.senderId !== 'me')
-        if (latestIncoming && stompRef.current?.connected) {
-          stompRef.current.publish({
-            destination: `/app/conversations/${selectedId}/read`,
-            body: JSON.stringify({ messageId: latestIncoming.id }),
-          })
+        if (latestIncoming && document.visibilityState === 'visible' && activeViewRef.current === 'chats') {
+          emitReadReceipt(selectedId, latestIncoming.id)
         }
       })
       .catch(() => {})
@@ -375,71 +643,169 @@ export default function App() {
     return () => {
       cancelled = true
     }
-  }, [user, selectedId, token])
+  }, [user, selectedId, token, emitReadReceipt])
 
-  // Subscribe to live STOMP messages + live read receipts (runs once WS connects AND on chat switch)
+  // Single persistent pair of STOMP subscriptions:
+  //   1. /topic/users/{me}/events      — messages, typing, read receipts, new chats across ALL conversations
+  //   2. /topic/orgs/{orgId}/presence  — instant online/offline flips for every member
   useEffect(() => {
-    if (!user || !selectedId || !stompConnected || !stompRef.current?.connected) return
+    if (!user || !stompConnected || !stompRef.current?.connected) return
     const client = stompRef.current
 
-    subRef.current?.unsubscribe()
-    readSubRef.current?.unsubscribe()
+    userSubRef.current?.unsubscribe()
+    presenceSubRef.current?.unsubscribe()
 
-    subRef.current = client.subscribe(`/topic/conversations/${selectedId}`, (frame) => {
+    // One-time sync right on connect/reconnect catches any missed events during sleep
+    refreshConversations()
+    const curConvOnConnect = conversationsRef.current.find((c) => c.id === selectedIdRef.current)
+    const latestOnConnect = curConvOnConnect
+      ? [...(curConvOnConnect.messages || [])].reverse().find((m) => m.senderId !== 'me')
+      : null
+    if (latestOnConnect && document.visibilityState === 'visible' && activeViewRef.current === 'chats') {
+      emitReadReceipt(curConvOnConnect.id, latestOnConnect.id)
+    }
+
+    userSubRef.current = client.subscribe(`/topic/users/${user.id}/events`, (frame) => {
       try {
-        const incoming = JSON.parse(frame.body)
-        const mapped = mapMessageFromApi(incoming, user.id)
-        setConversations((prev) =>
-          prev.map((c) => {
-            if (c.id !== selectedId) return c
-            if (c.messages.some((m) => m.id === mapped.id)) return c
-            return { ...c, messages: [...c.messages, mapped] }
-          }),
-        )
-        // Immediately mark sender online & send read receipt if message is from someone else
-        if (mapped.senderId !== 'me') {
-          markUserOnlineInstant(mapped.senderId)
-          if (client.connected) {
-            client.publish({
-              destination: `/app/conversations/${selectedId}/read`,
-              body: JSON.stringify({ messageId: mapped.id }),
-            })
+        const envelope = JSON.parse(frame.body)
+        const { type, conversationId, data } = envelope
+        if (!type || !data) return
+
+        if (type === 'MESSAGE') {
+          const isFromMe = data.senderId === user.id
+          const mapped = mapMessageFromApi(data, user.id, 'delivered')
+          const eventMs = data.createdAt ? new Date(data.createdAt).getTime() : Date.now()
+          const isViewingThisChat =
+            conversationId === selectedIdRef.current &&
+            activeViewRef.current === 'chats' &&
+            document.visibilityState === 'visible'
+
+          const targetExists = conversationsRef.current.some((c) => c.id === conversationId)
+          if (!targetExists) {
+            // Brand-new chat arrived milliseconds before CONVERSATION_CREATED — sync immediately
+            refreshConversations()
           }
+
+          if (!isFromMe) {
+            markUserOnlineInstant(data.senderId)
+            setTypingState(conversationId, data.senderId, '', false)
+          }
+
+          setConversations((prev) =>
+            prev.map((c) => {
+              if (c.id !== conversationId) return c
+              let nextMessages = c.messages || []
+              const alreadyExists = nextMessages.some((m) => m.id === mapped.id)
+              if (!alreadyExists) {
+                const optIdx = data.clientMsgId
+                  ? nextMessages.findIndex((m) => m.clientMsgId === data.clientMsgId)
+                  : -1
+                if (optIdx >= 0) {
+                  nextMessages = nextMessages.map((m, i) =>
+                    i === optIdx ? { ...mapped, status: m.status === 'read' ? 'read' : 'delivered' } : m,
+                  )
+                } else {
+                  nextMessages = [...nextMessages, mapped]
+                }
+              }
+              return {
+                ...c,
+                messages: nextMessages,
+                unread: isFromMe || isViewingThisChat ? 0 : (c.unread || 0) + 1,
+                lastMessage: mapped.content,
+                lastMessageIsMe: isFromMe,
+                lastMessageStatus: isFromMe ? 'delivered' : c.lastMessageStatus,
+                lastMessageTime: mapped.time,
+                lastMessageAt: eventMs,
+              }
+            }),
+          )
+
+          if (!isFromMe) {
+            if (isViewingThisChat) {
+              emitReadReceipt(conversationId, mapped.id)
+            } else {
+              const targetConv = conversationsRef.current.find((c) => c.id === conversationId)
+              const muted = isConvMuted(targetConv)
+              const blocked = targetConv && blockedNamesRef.current.includes(targetConv.name)
+              if (!muted && !blocked) {
+                if (prefsRef.current.sounds) playMessageChime()
+                if (prefsRef.current.desktopAlerts) {
+                  pushToast({
+                    conversationId,
+                    title: targetConv?.name || data.senderName || 'New message',
+                    avatar: targetConv?.avatar || initials(data.senderName),
+                    preview: prefsRef.current.showPreview ? mapped.content : 'New message',
+                    time: mapped.time,
+                  })
+                }
+              }
+            }
+          }
+          return
+        }
+
+        if (type === 'TYPING') {
+          if (data.userId === user.id) return
+          if (data.typing) markUserOnlineInstant(data.userId)
+          setTypingState(conversationId, data.userId, data.email, Boolean(data.typing))
+          return
+        }
+
+        if (type === 'READ') {
+          if (data.userId === user.id) return
+          markUserOnlineInstant(data.userId)
+          setConversations((prev) =>
+            prev.map((c) =>
+              c.id === conversationId
+                ? {
+                    ...c,
+                    lastMessageStatus: c.lastMessageIsMe ? 'read' : c.lastMessageStatus,
+                    messages: (c.messages || []).map((m) =>
+                      m.senderId === 'me' && m.status !== 'sending' ? { ...m, status: 'read' } : m,
+                    ),
+                  }
+                : c,
+            ),
+          )
+          return
+        }
+
+        if (type === 'CONVERSATION_CREATED') {
+          const fresh = mapConversationFromApi(data, user, contactsRef.current, onlineIdsRef.current)
+          setConversations((prev) => dedupeConversations([fresh, ...prev]))
         }
       } catch {
         // Ignore malformed frame
       }
     })
 
-    readSubRef.current = client.subscribe(`/topic/conversations/${selectedId}/read`, (frame) => {
-      try {
-        const evt = JSON.parse(frame.body)
-        if (evt.userId === user.id) return
-        markUserOnlineInstant(evt.userId)
-        setConversations((prev) =>
-          prev.map((c) =>
-            c.id === selectedId
-              ? {
-                  ...c,
-                  messages: c.messages.map((m) =>
-                    m.senderId === 'me' ? { ...m, status: 'read' } : m,
-                  ),
-                }
-              : c,
-          ),
-        )
-      } catch {
-        // Ignore malformed frame
-      }
-    })
+    if (user.organizationId) {
+      presenceSubRef.current = client.subscribe(`/topic/orgs/${user.organizationId}/presence`, (frame) => {
+        try {
+          const evt = JSON.parse(frame.body)
+          if (evt?.userId) {
+            applyPresenceUpdate(evt.userId, Boolean(evt.online))
+          }
+        } catch {
+          // Ignore malformed frame
+        }
+      })
+    }
 
     return () => {
-      subRef.current?.unsubscribe()
-      readSubRef.current?.unsubscribe()
+      userSubRef.current?.unsubscribe()
+      presenceSubRef.current?.unsubscribe()
     }
-  }, [user, selectedId, stompConnected])
+  }, [user, stompConnected, refreshConversations, emitReadReceipt, markUserOnlineInstant, applyPresenceUpdate, setTypingState, pushToast])
 
-  useEffect(() => () => stompRef.current?.deactivate(), [])
+  useEffect(() => {
+    return () => {
+      typingTimersRef.current.forEach((t) => clearTimeout(t))
+      toastTimersRef.current.forEach((t) => clearTimeout(t))
+      stompRef.current?.deactivate()
+    }
+  }, [])
 
   async function handleAuthenticated(backendUser, orgSlug, accessToken) {
     const profileOverrides = JSON.parse(localStorage.getItem(`jawais_profile_${backendUser.id}`) || '{}')
@@ -456,13 +822,23 @@ export default function App() {
   }
 
   function handleLogout() {
+    if (stompRef.current?.connected) {
+      try {
+        stompRef.current.publish({ destination: '/app/presence/offline' })
+      } catch {
+        // Ignore
+      }
+    }
+    api.offlineBeacon()
     stompRef.current?.deactivate()
     stompRef.current = null
+    setStompConnected(false)
     saveToken(null)
     setUser(null)
     setToken(null)
     setConversations([])
     setContacts([])
+    setToasts([])
     setSelectedId(null)
     setActiveView('chats')
   }
@@ -485,21 +861,96 @@ export default function App() {
     })
   }
 
+  function handleTyping(convId, isTyping) {
+    if (!convId || !stompRef.current?.connected) return
+    stompRef.current.publish({
+      destination: `/app/conversations/${convId}/typing`,
+      body: JSON.stringify({ typing: Boolean(isTyping) }),
+    })
+  }
+
   async function handleSendMessage(content) {
     if (!selectedConv || !user) return
-    handleDraftChange(selectedConv.id, '')
+    const convId = selectedConv.id
+    const trimmed = content.trim()
+    if (!trimmed) return
+    handleDraftChange(convId, '')
+
+    // 0ms optimistic render — bubble appears instantly before the network round-trip completes
+    const clientMsgId = `tmp-${crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`}`
+    const nowMs = Date.now()
+    const nowTime = formatTime(new Date(nowMs).toISOString())
+    const optimisticMsg = {
+      id: clientMsgId,
+      clientMsgId,
+      senderId: 'me',
+      senderName: user.displayName,
+      avatar: user.avatar || initials(user.displayName),
+      content: trimmed,
+      time: nowTime,
+      date: 'Today',
+      status: 'sending',
+      reactions: {},
+    }
+
+    setConversations((prev) =>
+      prev.map((c) =>
+        c.id === convId
+          ? {
+              ...c,
+              unread: 0,
+              messages: [...(c.messages || []), optimisticMsg],
+              lastMessage: trimmed,
+              lastMessageIsMe: true,
+              lastMessageStatus: 'sending',
+              lastMessageTime: nowTime,
+              lastMessageAt: nowMs,
+            }
+          : c,
+      ),
+    )
+
+    // Primary path: send over already-open STOMP WebSocket (zero HTTP preflight / handshake)
+    if (stompRef.current?.connected) {
+      stompRef.current.publish({
+        destination: `/app/conversations/${convId}/send`,
+        body: JSON.stringify({ content: trimmed, clientMsgId }),
+      })
+      return
+    }
+
+    // Fallback when WS is momentarily reconnecting
     try {
-      const saved = await api.sendMessage(selectedConv.id, content)
-      const mapped = mapMessageFromApi(saved, user.id)
+      const saved = await api.sendMessage(convId, trimmed, clientMsgId)
+      const mapped = mapMessageFromApi({ ...saved, clientMsgId }, user.id, 'delivered')
       setConversations((prev) =>
         prev.map((c) => {
-          if (c.id !== selectedConv.id) return c
-          if (c.messages.some((m) => m.id === mapped.id)) return c
-          return { ...c, unread: 0, messages: [...c.messages, mapped] }
+          if (c.id !== convId) return c
+          if (c.messages.some((m) => m.id === mapped.id)) {
+            return { ...c, messages: c.messages.filter((m) => m.clientMsgId !== clientMsgId) }
+          }
+          const idx = c.messages.findIndex((m) => m.clientMsgId === clientMsgId)
+          const nextMessages =
+            idx >= 0
+              ? c.messages.map((m, i) => (i === idx ? mapped : m))
+              : [...c.messages, mapped]
+          return {
+            ...c,
+            unread: 0,
+            messages: nextMessages,
+            lastMessageStatus: 'delivered',
+          }
         }),
       )
     } catch {
-      // Surface only when needed
+      // Remove optimistic bubble only if delivery truly failed
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === convId
+            ? { ...c, messages: (c.messages || []).filter((m) => m.clientMsgId !== clientMsgId) }
+            : c,
+        ),
+      )
     }
   }
 
@@ -618,7 +1069,9 @@ export default function App() {
   }
 
   async function handleStartChatWithContact(contact) {
-    const existing = conversations.find((c) => c.type === 'DIRECT' && c.name === contact.name)
+    const existing = conversations.find(
+      (c) => c.type === 'DIRECT' && (c.otherUserId === contact.id || c.name === contact.name),
+    )
     if (existing) {
       handleSelectConversation(existing.id)
       return
@@ -646,8 +1099,13 @@ export default function App() {
           contact,
         ],
         messages: [],
+        lastMessage: '',
+        lastMessageIsMe: false,
+        lastMessageStatus: 'delivered',
+        lastMessageTime: '',
+        lastMessageAt: Date.now(),
       }
-      setConversations((prev) => [conv, ...prev])
+      setConversations((prev) => dedupeConversations([conv, ...prev]))
       setSelectedId(conv.id)
       setInfoOpen(false)
       setActiveView('chats')
@@ -682,8 +1140,13 @@ export default function App() {
           ...members,
         ],
         messages: [],
+        lastMessage: '',
+        lastMessageIsMe: false,
+        lastMessageStatus: 'delivered',
+        lastMessageTime: '',
+        lastMessageAt: Date.now(),
       }
-      setConversations((prev) => [conv, ...prev])
+      setConversations((prev) => dedupeConversations([conv, ...prev]))
       setSelectedId(conv.id)
       setInfoOpen(false)
       setActiveView('chats')
@@ -776,6 +1239,7 @@ export default function App() {
               isBlocked={isSelectedBlocked}
               onUnblock={handleToggleBlock}
               onSendMessage={handleSendMessage}
+              onTyping={handleTyping}
               onSendGif={handleSendGif}
               onSendVoice={handleSendVoice}
               onSendImage={handleSendImage}
@@ -853,6 +1317,62 @@ export default function App() {
           />
         )}
       </AnimatePresence>
+
+      {/* Live floating toast popups for incoming messages in non-active chats */}
+      <div className="pointer-events-none fixed right-3 top-3 z-[60] flex w-[300px] max-w-[calc(100vw-24px)] flex-col gap-2">
+        <AnimatePresence>
+          {toasts.map((toast) => (
+            <motion.div
+              key={toast.id}
+              initial={{ opacity: 0, y: -16, scale: 0.94 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -10, scale: 0.94 }}
+              transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+              onClick={() => {
+                handleSelectConversation(toast.conversationId)
+                dismissToast(toast.id)
+              }}
+              className="pointer-events-auto flex items-start gap-2.5 rounded-2xl border p-3 shadow-2xl backdrop-blur-2xl cursor-pointer transition-transform hover:scale-[1.01]"
+              style={{
+                background: 'var(--bg-pane)',
+                borderColor: 'var(--border-strong)',
+              }}
+            >
+              <div
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                style={{ background: 'rgb(var(--accent-rgb) / 0.16)', color: 'var(--accent)' }}
+              >
+                {toast.avatar}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
+                    {toast.title}
+                  </span>
+                  <span className="shrink-0 font-mono text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                    {toast.time}
+                  </span>
+                </div>
+                <p className="mt-0.5 truncate text-xs" style={{ color: 'var(--text-secondary)' }}>
+                  {toast.preview}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Dismiss notification"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  dismissToast(toast.id)
+                }}
+                className="shrink-0 rounded-md p-0.5 opacity-60 hover:opacity-100 cursor-pointer"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
     </div>
   )
 }

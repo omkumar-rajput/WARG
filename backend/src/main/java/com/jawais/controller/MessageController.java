@@ -2,9 +2,12 @@ package com.jawais.controller;
 
 import com.jawais.dto.MessagePageResponse;
 import com.jawais.dto.MessageResponse;
+import com.jawais.dto.RealtimeEvent;
+import com.jawais.dto.RealtimeMessagePayload;
 import com.jawais.dto.SendMessageRequest;
 import com.jawais.pubsub.RedisEventPublisher;
 import com.jawais.security.AuthenticatedUser;
+import com.jawais.service.ConversationService;
 import com.jawais.service.MessageService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -18,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -25,10 +29,16 @@ import java.util.UUID;
 public class MessageController {
 
     private final MessageService messageService;
+    private final ConversationService conversationService;
     private final RedisEventPublisher eventPublisher;
 
-    public MessageController(MessageService messageService, RedisEventPublisher eventPublisher) {
+    public MessageController(
+            MessageService messageService,
+            ConversationService conversationService,
+            RedisEventPublisher eventPublisher
+    ) {
         this.messageService = messageService;
+        this.conversationService = conversationService;
         this.eventPublisher = eventPublisher;
     }
 
@@ -40,6 +50,10 @@ public class MessageController {
             @Valid @RequestBody SendMessageRequest request
     ) {
         MessageResponse saved = messageService.sendMessage(currentUser, conversationId, request.content());
+        RealtimeMessagePayload payload = RealtimeMessagePayload.from(saved, request.clientMsgId());
+        List<UUID> memberIds = conversationService.getMemberIds(conversationId);
+
+        eventPublisher.publishToUsers(memberIds, new RealtimeEvent("MESSAGE", conversationId, payload));
         eventPublisher.publish("/topic/conversations/" + conversationId, saved);
         return saved;
     }

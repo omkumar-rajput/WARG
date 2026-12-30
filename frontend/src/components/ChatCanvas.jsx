@@ -83,6 +83,7 @@ export default function ChatCanvas({
   isBlocked,
   onUnblock,
   onSendMessage,
+  onTyping,
   onSendGif,
   onSendVoice,
   onSendImage,
@@ -113,6 +114,51 @@ export default function ChatCanvas({
   const [searchQuery, setSearchQuery] = useState('')
   const fileRef = useRef(null)
   const endRef = useRef(null)
+  const typingStopRef = useRef(null)
+  const lastTypingPingRef = useRef(0)
+  const isTypingActiveRef = useRef(false)
+
+  function stopTypingNow(targetConvId = conversation?.id) {
+    clearTimeout(typingStopRef.current)
+    typingStopRef.current = null
+    if (isTypingActiveRef.current) {
+      isTypingActiveRef.current = false
+      if (targetConvId) onTyping?.(targetConvId, false)
+    }
+  }
+
+  function pingTyping(nextText) {
+    const targetConvId = conversation?.id
+    if (isBlocked || !targetConvId) return
+    if (!nextText.trim()) {
+      stopTypingNow(targetConvId)
+      return
+    }
+    const now = Date.now()
+    if (!isTypingActiveRef.current || now - lastTypingPingRef.current > 1800) {
+      isTypingActiveRef.current = true
+      lastTypingPingRef.current = now
+      onTyping?.(targetConvId, true)
+    }
+    clearTimeout(typingStopRef.current)
+    typingStopRef.current = setTimeout(() => {
+      if (isTypingActiveRef.current) {
+        isTypingActiveRef.current = false
+        onTyping?.(targetConvId, false)
+      }
+    }, 2400)
+  }
+
+  useEffect(() => {
+    const activeConvId = conversation?.id
+    return () => {
+      clearTimeout(typingStopRef.current)
+      if (isTypingActiveRef.current && activeConvId) {
+        isTypingActiveRef.current = false
+        onTyping?.(activeConvId, false)
+      }
+    }
+  }, [conversation?.id])
 
   const isMuted = Boolean(
     conversation?.mutedUntil === 'always' ||
@@ -136,7 +182,7 @@ export default function ChatCanvas({
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [conversation?.id, conversation?.messages?.length])
+  }, [conversation?.id, conversation?.messages?.length, conversation?.typingUsers?.length])
 
   if (!conversation) {
     return (
@@ -156,6 +202,7 @@ export default function ChatCanvas({
   function handleSend(e) {
     e?.preventDefault()
     if (!draft.trim() || isBlocked) return
+    stopTypingNow()
     onSendMessage(draft.trim(), replyTo)
     setDraft('')
     setReplyTo(null)
@@ -832,12 +879,11 @@ export default function ChatCanvas({
                 autoCapitalize="sentences"
                 onChange={(e) => {
                   const val = e.target.value
-                  if (draft === '' && val.length === 1 && /^[a-z]$/.test(val)) {
-                    setDraft(val.toUpperCase())
-                  } else {
-                    setDraft(val)
-                  }
+                  const next = draft === '' && val.length === 1 && /^[a-z]$/.test(val) ? val.toUpperCase() : val
+                  setDraft(next)
+                  pingTyping(next)
                 }}
+                onBlur={() => stopTypingNow()}
                 placeholder="Type a message"
                 className="flex-1 rounded-xl px-4 py-2.5 text-sm outline-none placeholder:text-[var(--text-muted)]"
                 style={{ background: 'var(--bg-surface)' }}

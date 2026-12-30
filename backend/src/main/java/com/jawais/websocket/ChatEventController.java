@@ -2,6 +2,7 @@ package com.jawais.websocket;
 
 import com.jawais.dto.ReadReceiptEvent;
 import com.jawais.dto.ReadReceiptRequest;
+import com.jawais.dto.RealtimeEvent;
 import com.jawais.dto.TypingEvent;
 import com.jawais.pubsub.RedisEventPublisher;
 import com.jawais.security.AuthenticatedUser;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Controller;
 
 import java.security.Principal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -36,7 +38,7 @@ public class ChatEventController {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    // Ephemeral typing indicator: never hits PostgreSQL
+    // Ephemeral typing indicator: never hits PostgreSQL message table
     @MessageMapping("/conversations/{conversationId}/typing")
     public void typing(
             @DestinationVariable UUID conversationId,
@@ -51,6 +53,11 @@ public class ChatEventController {
 
         boolean isTyping = Boolean.TRUE.equals(payload.get("typing"));
         TypingEvent event = new TypingEvent(conversationId, currentUser.userId(), currentUser.email(), isTyping);
+        List<UUID> recipients = conversationService.getMemberIds(conversationId).stream()
+                .filter(id -> !id.equals(currentUser.userId()))
+                .toList();
+
+        eventPublisher.publishToUsers(recipients, new RealtimeEvent("TYPING", conversationId, event));
         eventPublisher.publish("/topic/conversations/" + conversationId + "/typing", event);
     }
 
@@ -82,6 +89,11 @@ public class ChatEventController {
         );
 
         ReadReceiptEvent event = new ReadReceiptEvent(conversationId, currentUser.userId(), request.messageId(), now);
+        List<UUID> recipients = conversationService.getMemberIds(conversationId).stream()
+                .filter(id -> !id.equals(currentUser.userId()))
+                .toList();
+
+        eventPublisher.publishToUsers(recipients, new RealtimeEvent("READ", conversationId, event));
         eventPublisher.publish("/topic/conversations/" + conversationId + "/read", event);
     }
 

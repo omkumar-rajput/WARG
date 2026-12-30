@@ -15,7 +15,10 @@ public record ConversationResponse(
         boolean readOnly,
         UUID createdBy,
         List<UUID> memberIds,
-        Instant createdAt
+        Instant createdAt,
+        String lastMessage,
+        UUID lastMessageSenderId,
+        Instant lastMessageAt
 ) {
     public static ConversationResponse from(Conversation c, List<UUID> memberIds) {
         return new ConversationResponse(
@@ -26,7 +29,32 @@ public record ConversationResponse(
                 c.isReadOnly(),
                 c.getCreatedBy().getId(),
                 memberIds,
+                c.getCreatedAt(),
+                null,
+                null,
                 c.getCreatedAt()
+        );
+    }
+
+    public static ConversationResponse from(
+            Conversation c,
+            List<UUID> memberIds,
+            String lastMessage,
+            UUID lastMessageSenderId,
+            Instant lastMessageAt
+    ) {
+        return new ConversationResponse(
+                c.getId(),
+                c.getOrganization().getId(),
+                c.getType(),
+                c.getName(),
+                c.isReadOnly(),
+                c.getCreatedBy().getId(),
+                memberIds,
+                c.getCreatedAt(),
+                lastMessage,
+                lastMessageSenderId,
+                lastMessageAt != null ? lastMessageAt : c.getCreatedAt()
         );
     }
 }

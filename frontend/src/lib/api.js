@@ -55,12 +55,29 @@ export const api = {
     if (cursor) params.set('cursor', cursor)
     return request(`/api/conversations/${conversationId}/messages?${params}`)
   },
-  sendMessage: (conversationId, content) =>
+  sendMessage: (conversationId, content, clientMsgId = null) =>
     request(`/api/conversations/${conversationId}/messages`, {
       method: 'POST',
-      body: JSON.stringify({ content }),
+      body: JSON.stringify(clientMsgId ? { content, clientMsgId } : { content }),
     }),
   heartbeat: () => request('/api/presence/heartbeat', { method: 'POST' }),
+  offline: () => request('/api/presence/offline', { method: 'POST' }),
+  offlineBeacon: () => {
+    const token = getSavedToken()
+    if (!token) return
+    try {
+      fetch(`${API_BASE}/api/presence/offline`, {
+        method: 'POST',
+        keepalive: true,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      }).catch(() => {})
+    } catch {
+      // Ignore during page unload
+    }
+  },
   onlineUsers: () => request('/api/presence/online'),
   adminWorkspace: () => request('/api/admin/workspace'),
   adminRotateInvite: () => request('/api/admin/workspace/rotate-invite', { method: 'POST' }),
@@ -75,15 +92,21 @@ export const api = {
     }),
 }
 
-export function createStompClient(token, onConnect, onError) {
+export function createStompClient(token, { onConnect, onDisconnect, onError } = {}) {
   const explicitWs = import.meta.env.VITE_WS_URL
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
   const brokerURL = explicitWs || `${protocol}//${window.location.host}/ws`
   const client = new Client({
     brokerURL,
     connectHeaders: { Authorization: `Bearer ${token}` },
-    reconnectDelay: 4000,
+    // Fast 4s bidirectional heartbeats catch locked phones & dead sockets quickly
+    heartbeatIncoming: 4000,
+    heartbeatOutgoing: 4000,
+    reconnectDelay: 1000,
+    connectionTimeout: 8000,
     onConnect,
+    onDisconnect,
+    onWebSocketClose: () => onDisconnect?.(),
     onStompError: (frame) => onError?.(frame.headers?.message || 'STOMP error'),
   })
   return client

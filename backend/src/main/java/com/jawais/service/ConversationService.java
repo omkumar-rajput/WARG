@@ -3,6 +3,7 @@ package com.jawais.service;
 import com.jawais.domain.Conversation;
 import com.jawais.domain.ConversationMember;
 import com.jawais.domain.ConversationType;
+import com.jawais.domain.Message;
 import com.jawais.domain.User;
 import com.jawais.dto.ConversationResponse;
 import com.jawais.dto.CreateConversationRequest;
@@ -10,11 +11,14 @@ import com.jawais.exception.ForbiddenException;
 import com.jawais.exception.NotFoundException;
 import com.jawais.repository.ConversationMemberRepository;
 import com.jawais.repository.ConversationRepository;
+import com.jawais.repository.MessageRepository;
 import com.jawais.repository.UserRepository;
 import com.jawais.security.AuthenticatedUser;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -26,15 +30,18 @@ public class ConversationService {
     private final ConversationRepository conversationRepository;
     private final ConversationMemberRepository memberRepository;
     private final UserRepository userRepository;
+    private final MessageRepository messageRepository;
 
     public ConversationService(
             ConversationRepository conversationRepository,
             ConversationMemberRepository memberRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            MessageRepository messageRepository
     ) {
         this.conversationRepository = conversationRepository;
         this.memberRepository = memberRepository;
         this.userRepository = userRepository;
+        this.messageRepository = messageRepository;
     }
 
     @Transactional
@@ -79,16 +86,31 @@ public class ConversationService {
 
     @Transactional(readOnly = true)
     public List<ConversationResponse> listMine(AuthenticatedUser currentUser) {
+        var latestOne = PageRequest.of(0, 1);
         return conversationRepository.findAllForUserInOrg(currentUser.organizationId(), currentUser.userId())
                 .stream()
                 .map(c -> {
-                    List<UUID> memberIds = memberRepository.findAllByIdConversationId(c.getId())
-                            .stream()
-                            .map(ConversationMember::getUserId)
-                            .toList();
-                    return ConversationResponse.from(c, memberIds);
+                    List<UUID> memberIds = memberRepository.findUserIdsByConversationId(c.getId());
+                    List<Message> latest = messageRepository.findLatest(c.getId(), latestOne);
+                    if (latest.isEmpty()) {
+                        return ConversationResponse.from(c, memberIds);
+                    }
+                    Message last = latest.get(0);
+                    return ConversationResponse.from(
+                            c,
+                            memberIds,
+                            last.getContent(),
+                            last.getSender().getId(),
+                            last.getCreatedAt()
+                    );
                 })
+                .sorted(Comparator.comparing(ConversationResponse::lastMessageAt, Comparator.nullsLast(Comparator.reverseOrder())))
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<UUID> getMemberIds(UUID conversationId) {
+        return memberRepository.findUserIdsByConversationId(conversationId);
     }
 
     @Transactional(readOnly = true)

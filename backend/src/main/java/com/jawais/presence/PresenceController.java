@@ -4,6 +4,7 @@ import com.jawais.domain.User;
 import com.jawais.repository.UserRepository;
 import com.jawais.security.AuthenticatedUser;
 import org.springframework.messaging.handler.annotation.MessageMapping;
+import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,14 +33,28 @@ public class PresenceController {
     @PostMapping("/heartbeat")
     public Map<String, Object> heartbeat(@AuthenticationPrincipal AuthenticatedUser currentUser) {
         presenceService.heartbeat(currentUser.organizationId(), currentUser.userId());
-        return Map.of("status", "online", "ttlSeconds", 30);
+        return Map.of("status", "online", "ttlSeconds", 15);
+    }
+
+    @PostMapping("/offline")
+    public Map<String, Object> offline(@AuthenticationPrincipal AuthenticatedUser currentUser) {
+        presenceService.markOffline(currentUser.organizationId(), currentUser.userId());
+        return Map.of("status", "offline");
     }
 
     @MessageMapping("/presence/heartbeat")
-    public void wsHeartbeat(Principal principal) {
+    public void wsHeartbeat(Principal principal, SimpMessageHeaderAccessor headers) {
         if (principal instanceof UsernamePasswordAuthenticationToken auth
                 && auth.getPrincipal() instanceof AuthenticatedUser currentUser) {
-            presenceService.heartbeat(currentUser.organizationId(), currentUser.userId());
+            presenceService.heartbeat(currentUser.organizationId(), currentUser.userId(), headers.getSessionId());
+        }
+    }
+
+    @MessageMapping("/presence/offline")
+    public void wsOffline(Principal principal, SimpMessageHeaderAccessor headers) {
+        if (principal instanceof UsernamePasswordAuthenticationToken auth
+                && auth.getPrincipal() instanceof AuthenticatedUser currentUser) {
+            presenceService.sessionDisconnected(currentUser.organizationId(), currentUser.userId(), headers.getSessionId());
         }
     }
 
