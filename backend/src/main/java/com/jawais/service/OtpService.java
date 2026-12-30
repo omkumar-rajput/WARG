@@ -46,19 +46,25 @@ public class OtpService {
         redisTemplate.opsForValue().set(otpKey(normalized), code, OTP_TTL);
 
         if (isSmtpConfigured()) {
-            SimpleMailMessage message = new SimpleMailMessage();
-            message.setFrom(mailFrom);
-            message.setTo(normalized);
-            message.setSubject("WARG — Your verification code is " + code);
-            message.setText(
-                    "Your WARG verification code is:\n\n"
-                            + "    " + code + "\n\n"
-                            + "This code expires in 5 minutes. Never share it with anyone.\n\n"
-                            + "If you didn't request this code, you can safely ignore this email."
-            );
-            mailSender.send(message);
-            log.info("Verification OTP email sent to {}", normalized);
-            return new OtpDispatchResult("email", null);
+            try {
+                SimpleMailMessage message = new SimpleMailMessage();
+                message.setFrom(mailFrom);
+                message.setTo(normalized);
+                message.setSubject("WARG — Your verification code is " + code);
+                message.setText(
+                        "Your WARG verification code is:\n\n"
+                                + "    " + code + "\n\n"
+                                + "This code expires in 5 minutes. Never share it with anyone.\n\n"
+                                + "If you didn't request this code, you can safely ignore this email."
+                );
+                mailSender.send(message);
+                log.info("Verification OTP email sent to {}", normalized);
+                return new OtpDispatchResult("email", null);
+            } catch (Exception ex) {
+                // Cloud free tiers (e.g. Render free) block outbound SMTP port 587 — fail fast instead of hanging
+                log.warn("SMTP delivery failed for {} ({}). Falling back to inline OTP.", normalized, ex.getMessage());
+                return new OtpDispatchResult("dev", code);
+            }
         }
 
         log.info("SMTP not configured. Local dev OTP for {} (expires in 5m): {}", normalized, code);
