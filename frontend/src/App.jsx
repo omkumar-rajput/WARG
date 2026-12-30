@@ -46,6 +46,7 @@ export default function App() {
 
   const [activeView, setActiveView] = useState('chats')
   const [theme, setTheme] = useState(() => localStorage.getItem('jawais_theme') || 'dark')
+  const [wargTheme, setWargTheme] = useState(() => localStorage.getItem('warg_theme_enabled') !== 'false')
   const [accentId, setAccentId] = useState(() => {
     const saved = localStorage.getItem('jawais_accent')
     return ACCENT_THEMES.some((a) => a.id === saved) ? saved : 'sage'
@@ -86,23 +87,31 @@ export default function App() {
   )
   const isSelectedBlocked = Boolean(selectedConv && blockedNames.includes(selectedConv.name))
 
-  // Apply Dark / Light theme
+  // Apply Dark / Light + WARG Signature Theme
   useEffect(() => {
     const root = document.documentElement
-    root.classList.remove('dark', 'light')
+    root.classList.remove('dark', 'light', 'warg-theme')
     root.classList.add(theme)
+    if (wargTheme) {
+      root.classList.add('warg-theme')
+      root.style.removeProperty('--accent')
+      root.style.removeProperty('--accent-rgb')
+      root.style.removeProperty('--accent-ink')
+    }
     localStorage.setItem('jawais_theme', theme)
-  }, [theme])
+    localStorage.setItem('warg_theme_enabled', String(wargTheme))
+  }, [theme, wargTheme])
 
-  // Apply Accent color
+  // Apply custom Accent color only when WARG signature theme is off
   useEffect(() => {
+    if (wargTheme) return
     const accent = ACCENT_THEMES.find((a) => a.id === accentId) || ACCENT_THEMES[0]
     const root = document.documentElement
     root.style.setProperty('--accent', accent.hex)
     root.style.setProperty('--accent-rgb', accent.rgb)
     root.style.setProperty('--accent-ink', accent.ink)
     localStorage.setItem('jawais_accent', accentId)
-  }, [accentId])
+  }, [accentId, wargTheme])
 
   useEffect(() => {
     localStorage.setItem('jawais_wp', wallpaperId)
@@ -632,6 +641,8 @@ export default function App() {
           user={user}
           theme={theme}
           onSetTheme={setTheme}
+          wargTheme={wargTheme}
+          onSetWargTheme={setWargTheme}
           accentId={accentId}
           onSetAccent={setAccentId}
           wallpaperId={wallpaperId}

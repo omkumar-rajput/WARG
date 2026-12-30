@@ -66,6 +66,8 @@ export default function SettingsView({
   user,
   theme,
   onSetTheme,
+  wargTheme,
+  onSetWargTheme,
   accentId,
   onSetAccent,
   wallpaperId,
@@ -139,10 +141,16 @@ export default function SettingsView({
               {/* Quick Toggles */}
               <div className="mb-5 rounded-2xl border px-5 py-1" style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}>
                 <ToggleRow
+                  checked={wargTheme}
+                  onChange={onSetWargTheme}
+                  label="WARG signature theme"
+                  desc="Obsidian & brushed gold (dark) / parchment & bronze (light)"
+                />
+                <ToggleRow
                   checked={theme === 'dark'}
                   onChange={(on) => onSetTheme(on ? 'dark' : 'light')}
                   label="Dark mode"
-                  desc="Switch between calm dark and light themes"
+                  desc="Switch between dark and light themes"
                 />
                 <ToggleRow
                   checked={prefs.sounds}

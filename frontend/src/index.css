@@ -51,6 +51,59 @@ html.light {
   --status-read-glow: drop-shadow(0 0 2px rgba(2, 132, 199, 0.35));
 }
 
+/* WARG Signature Theme — Obsidian & Brushed Gold (Dark) */
+html.dark.warg-theme {
+  --accent: #c9a96e;
+  --accent-rgb: 201 169 110;
+  --accent-ink: #090a0d;
+
+  --bg-app: #090a0d;
+  --bg-chat: #0b0d12;
+  --bg-rail: #0b0d11;
+  --bg-pane: #0e1016;
+  --bg-surface: rgba(201, 169, 110, 0.06);
+  --bg-surface-hover: rgba(201, 169, 110, 0.12);
+  --border-subtle: rgba(201, 169, 110, 0.14);
+  --border-strong: rgba(201, 169, 110, 0.28);
+  --text-primary: #f3efe6;
+  --text-secondary: #a6a29a;
+  --text-muted: #78746c;
+  --bubble-in: #14171f;
+  --bubble-in-border: rgba(201, 169, 110, 0.12);
+  --bubble-out: #262015;
+  --bubble-out-ink: #f3efe6;
+  --status-read: #53bdeb;
+}
+
+/* WARG Signature Theme — Aged Parchment & Bronze (Light) */
+html.light.warg-theme {
+  --accent: #9a7432;
+  --accent-rgb: 154 116 50;
+  --accent-ink: #ffffff;
+
+  --bg-app: #f4f0e6;
+  --bg-chat: #efe9dc;
+  --bg-rail: #faf7f0;
+  --bg-pane: #fbf9f4;
+  --bg-surface: rgba(154, 116, 50, 0.07);
+  --bg-surface-hover: rgba(154, 116, 50, 0.13);
+  --border-subtle: rgba(154, 116, 50, 0.18);
+  --border-strong: rgba(154, 116, 50, 0.34);
+  --text-primary: #1c1914;
+  --text-secondary: #5a5245;
+  --text-muted: #7a7060;
+  --bubble-in: #ffffff;
+  --bubble-in-border: rgba(154, 116, 50, 0.16);
+  --bubble-out: #ede0c4;
+  --bubble-out-ink: #1c1914;
+  --status-read: #0284c7;
+}
+
+html.warg-theme h1 {
+  font-family: 'Cinzel', Georgia, serif;
+  letter-spacing: 0.04em;
+}
+
 * {
   box-sizing: border-box;
 }
