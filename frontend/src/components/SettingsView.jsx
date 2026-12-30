@@ -14,7 +14,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { ACCENT_THEMES, WALLPAPERS } from '../data/mockData'
-import PandaStatus from './PandaStatus'
+import ReadStatus, { READ_STYLES } from './ReadStatus'
 
 function ToggleRow({ checked, onChange, label, desc }) {
   return (
@@ -80,6 +80,8 @@ export default function SettingsView({
   onSetBubbleStyle,
   density,
   onSetDensity,
+  readStyle,
+  onSetReadStyle,
   prefs,
   onUpdatePrefs,
   blockedNames,
@@ -153,8 +155,8 @@ export default function SettingsView({
                 <ToggleRow
                   checked={prefs.readReceipts}
                   onChange={(v) => onUpdatePrefs({ readReceipts: v })}
-                  label="Panda read status"
-                  desc="Show sleeping / awake panda instead of ticks"
+                  label="Read status indicator"
+                  desc="Show living read status inside messages"
                 />
               </div>
 
@@ -263,13 +265,34 @@ export default function SettingsView({
                       </div>
                     </div>
 
-                    {/* Panda status legend */}
-                    <div className="rounded-xl p-3.5" style={{ background: 'var(--bg-surface)' }}>
-                      <p className="text-xs font-semibold mb-2.5" style={{ color: 'var(--text-secondary)' }}>Panda read status guide</p>
-                      <div className="flex flex-wrap gap-5 text-xs">
-                        <span className="flex items-center gap-1.5"><PandaStatus status="sent" size={22} /> Sent (sleeping)</span>
-                        <span className="flex items-center gap-1.5"><PandaStatus status="delivered" size={22} /> Delivered (waking up)</span>
-                        <span className="flex items-center gap-1.5"><PandaStatus status="read" size={22} /> Read (awake & happy)</span>
+                    {/* Read Indicator Style Selector + Live State Progression */}
+                    <div className="space-y-3 rounded-xl p-3.5" style={{ background: 'var(--bg-surface)' }}>
+                      <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                        Read indicator style
+                      </p>
+                      <div className="grid grid-cols-3 gap-2">
+                        {READ_STYLES.map((opt) => (
+                          <button
+                            key={opt.id}
+                            onClick={() => onSetReadStyle(opt.id)}
+                            className="flex flex-col items-center gap-1.5 rounded-xl border px-2 py-2.5 text-center transition-colors cursor-pointer"
+                            style={{
+                              background: readStyle === opt.id ? 'rgb(var(--accent-rgb) / 0.14)' : 'var(--bg-pane)',
+                              borderColor: readStyle === opt.id ? 'var(--accent)' : 'var(--border-subtle)',
+                            }}
+                          >
+                            <ReadStatus status="read" style={opt.id} size={18} />
+                            <span className="text-[11px] font-semibold">{opt.name}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <div
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-lg px-3 py-2 text-[11px]"
+                        style={{ background: 'var(--bubble-out)', color: 'var(--bubble-out-ink)' }}
+                      >
+                        <span className="flex items-center gap-1.5"><ReadStatus status="sent" style={readStyle} size={16} /> Sent</span>
+                        <span className="flex items-center gap-1.5"><ReadStatus status="delivered" style={readStyle} size={16} /> Delivered</span>
+                        <span className="flex items-center gap-1.5"><ReadStatus status="read" style={readStyle} size={16} /> Seen</span>
                       </div>
                     </div>
                   </div>
@@ -298,7 +321,7 @@ export default function SettingsView({
                       </div>
                       <div className="flex justify-end">
                         <div className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs" style={{ background: 'var(--bubble-out)', color: 'var(--bubble-out-ink)' }}>
-                          Easy on the eyes <PandaStatus status="read" size={18} />
+                          Easy on the eyes <ReadStatus status="read" style={readStyle} size={15} />
                         </div>
                       </div>
                     </div>
@@ -366,7 +389,7 @@ export default function SettingsView({
                 <div className="space-y-4">
                   <h2 className="text-xl font-bold">Privacy & Blocked Users</h2>
                   <div className="rounded-2xl border px-5 py-1" style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}>
-                    <ToggleRow checked={prefs.readReceipts} onChange={(v) => onUpdatePrefs({ readReceipts: v })} label="Read receipts (Panda status)" desc="If off, you won’t send or see read expressions" />
+                    <ToggleRow checked={prefs.readReceipts} onChange={(v) => onUpdatePrefs({ readReceipts: v })} label="Read receipts" desc="If off, others won’t see when you’ve read their messages" />
                     <ToggleRow checked={prefs.typingIndicator} onChange={(v) => onUpdatePrefs({ typingIndicator: v })} label="Typing indicator" desc="Let others know while you are typing" />
                     <ToggleRow checked={prefs.showOnline} onChange={(v) => onUpdatePrefs({ showOnline: v })} label="Online visibility" desc="Show glowing green status when active" />
                   </div>

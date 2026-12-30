@@ -1,6 +1,6 @@
 import { motion, AnimatePresence } from 'framer-motion'
 import { Search, Plus, Pin, Hash, Sparkles } from 'lucide-react'
-import PandaStatus from './PandaStatus'
+import ReadStatus from './ReadStatus'
 
 const TABS = [
   { id: 'all', label: 'All' },
@@ -20,6 +20,7 @@ export default function ConversationList({
   mode = 'chats',
   isLive,
   onOpenAuth,
+  readStyle,
 }) {
   const filtered = conversations.filter((c) => {
     if (mode === 'channels' && c.type !== 'GROUP') return false
@@ -189,7 +190,7 @@ export default function ConversationList({
                         ) : (
                           <span className="flex items-center gap-1 truncate">
                             {last?.senderId === 'me' && !last?.deletedForEveryone && (
-                              <PandaStatus status={last.status} size={17} />
+                              <ReadStatus status={last.status} style={readStyle} size={15} />
                             )}
                             <span className="truncate">
                               {last?.deletedForEveryone

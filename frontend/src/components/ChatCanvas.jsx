@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import { QUICK_EMOJIS } from '../data/mockData'
 import EmojiGifPicker from './EmojiGifPicker'
-import PandaStatus from './PandaStatus'
+import ReadStatus from './ReadStatus'
 
 function VoiceCard({ duration }) {
   const [playing, setPlaying] = useState(false)
@@ -69,6 +69,7 @@ export default function ChatCanvas({
   density,
   showTyping,
   showReadReceipts,
+  readStyle,
   isBlocked,
   onUnblock,
   onSendMessage,
@@ -352,12 +353,12 @@ export default function ChatCanvas({
                         </>
                       )}
 
-                      {/* Footer: Timestamp + Cute Animated Panda Status */}
-                      <div className="mt-1 flex items-center justify-end gap-1 font-mono text-[10px] opacity-75">
+                      {/* Footer: Timestamp + Minimal Living Read Status */}
+                      <div className="mt-1 flex items-center justify-end gap-1.5 font-mono text-[10px] opacity-75">
                         {msg.starred && !isDeleted && <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />}
                         <span>{msg.time}</span>
                         {isMe && !isDeleted && showReadReceipts && (
-                          <PandaStatus status={msg.status} size={18} />
+                          <ReadStatus status={msg.status} style={readStyle} size={15} />
                         )}
                       </div>
                     </div>
