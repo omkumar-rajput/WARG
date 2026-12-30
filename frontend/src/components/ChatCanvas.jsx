@@ -79,6 +79,7 @@ export default function ChatCanvas({
   density,
   showTyping,
   showReadReceipts,
+  userRole,
   isBlocked,
   onUnblock,
   onSendMessage,
@@ -751,9 +752,13 @@ export default function ChatCanvas({
         )}
       </AnimatePresence>
 
-      {/* Composer OR Blocked Banner */}
+      {/* Composer OR Blocked / Announcement Banner */}
       <div className="relative z-20 px-4 pb-3 pt-2" style={{ background: 'var(--bg-pane)', borderTop: '1px solid var(--border-subtle)' }}>
-        {isBlocked ? (
+        {conversation.readOnly && userRole === 'MEMBER' ? (
+          <div className="flex items-center justify-center py-2 text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+            Only workspace admins and moderators can post in this announcement channel.
+          </div>
+        ) : isBlocked ? (
           <div className="flex items-center justify-center gap-3 py-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
             <span>You blocked {conversation.name}. Unblock to send messages.</span>
             <button

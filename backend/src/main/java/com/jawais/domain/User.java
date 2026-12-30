@@ -40,6 +40,10 @@ public class User {
     @Column(nullable = false, length = 20)
     private Role role;
 
+    public void setRole(Role role) {
+        this.role = role;
+    }
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 

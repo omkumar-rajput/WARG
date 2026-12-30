@@ -53,6 +53,17 @@ export const api = {
     }),
   heartbeat: () => request('/api/presence/heartbeat', { method: 'POST' }),
   onlineUsers: () => request('/api/presence/online'),
+  adminWorkspace: () => request('/api/admin/workspace'),
+  adminRotateInvite: () => request('/api/admin/workspace/rotate-invite', { method: 'POST' }),
+  adminUpdateRole: (userId, role) =>
+    request(`/api/admin/users/${userId}/role`, { method: 'PATCH', body: JSON.stringify({ role }) }),
+  adminRemoveMember: (userId) =>
+    request(`/api/admin/users/${userId}`, { method: 'DELETE' }),
+  adminToggleAnnouncement: (conversationId, readOnly) =>
+    request(`/api/admin/conversations/${conversationId}/announcement`, {
+      method: 'POST',
+      body: JSON.stringify({ readOnly }),
+    }),
 }
 
 export function createStompClient(token, onConnect, onError) {

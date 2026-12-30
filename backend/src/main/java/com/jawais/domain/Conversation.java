@@ -34,6 +34,9 @@ public class Conversation {
     @Column(length = 120)
     private String name;
 
+    @Column(name = "is_read_only", nullable = false)
+    private boolean readOnly = false;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "created_by", nullable = false)
     private User createdBy;
@@ -66,6 +69,14 @@ public class Conversation {
 
     public String getName() {
         return name;
+    }
+
+    public boolean isReadOnly() {
+        return readOnly;
+    }
+
+    public void setReadOnly(boolean readOnly) {
+        this.readOnly = readOnly;
     }
 
     public User getCreatedBy() {

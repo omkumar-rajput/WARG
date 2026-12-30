@@ -12,6 +12,7 @@ public record ConversationResponse(
         UUID organizationId,
         ConversationType type,
         String name,
+        boolean readOnly,
         UUID createdBy,
         List<UUID> memberIds,
         Instant createdAt
@@ -22,6 +23,7 @@ public record ConversationResponse(
                 c.getOrganization().getId(),
                 c.getType(),
                 c.getName(),
+                c.isReadOnly(),
                 c.getCreatedBy().getId(),
                 memberIds,
                 c.getCreatedAt()

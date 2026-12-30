@@ -9,6 +9,7 @@ import ChatCanvas from './components/ChatCanvas'
 import InfoDrawer from './components/InfoDrawer'
 import SettingsView from './components/SettingsView'
 import NewChatModal from './components/NewChatModal'
+import AdminView from './components/AdminView'
 import { ContactsView, StarredView, ProfileView } from './components/SideViews'
 
 function formatTime(isoOrNow) {
@@ -204,6 +205,7 @@ export default function App() {
         id: c.id,
         type: c.type,
         name: displayName,
+        readOnly: Boolean(c.readOnly),
         otherUserId: otherContact?.id || null,
         memberIds: c.memberIds || [],
         avatar: initials(displayName),
@@ -770,6 +772,7 @@ export default function App() {
               density={density}
               showTyping={prefs.typingIndicator}
               showReadReceipts={prefs.readReceipts}
+              userRole={user.role}
               isBlocked={isSelectedBlocked}
               onUnblock={handleToggleBlock}
               onSendMessage={handleSendMessage}
@@ -796,6 +799,14 @@ export default function App() {
         <ContactsView contacts={contacts} onStartChat={handleStartChatWithContact} />
       )}
       {activeView === 'starred' && <StarredView conversations={conversations} />}
+      {activeView === 'admin' && user.role === 'ADMIN' && (
+        <AdminView
+          user={user}
+          contacts={contacts}
+          conversations={conversations}
+          onRefresh={() => loadWorkspace(user, token)}
+        />
+      )}
       {activeView === 'profile' && (
         <ProfileView user={user} onUpdateProfile={handleUpdateProfile} onLogout={handleLogout} />
       )}

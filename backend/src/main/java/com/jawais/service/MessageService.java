@@ -2,9 +2,11 @@ package com.jawais.service;
 
 import com.jawais.domain.Conversation;
 import com.jawais.domain.Message;
+import com.jawais.domain.Role;
 import com.jawais.domain.User;
 import com.jawais.dto.MessagePageResponse;
 import com.jawais.dto.MessageResponse;
+import com.jawais.exception.ForbiddenException;
 import com.jawais.exception.NotFoundException;
 import com.jawais.repository.MessageRepository;
 import com.jawais.repository.UserRepository;
@@ -42,6 +44,9 @@ public class MessageService {
     @Transactional
     public MessageResponse sendMessage(AuthenticatedUser currentUser, UUID conversationId, String content) {
         Conversation conversation = conversationService.requireMembership(currentUser, conversationId);
+        if (conversation.isReadOnly() && currentUser.role() == Role.MEMBER) {
+            throw new ForbiddenException("Only admins and moderators can post in this announcement channel");
+        }
         User sender = userRepository.findById(currentUser.userId())
                 .orElseThrow(() -> new NotFoundException("User not found"));
 

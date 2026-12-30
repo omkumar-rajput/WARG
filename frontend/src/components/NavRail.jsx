@@ -6,6 +6,7 @@ import {
   Star,
   User,
   Settings,
+  ShieldCheck,
   Sun,
   Moon,
 } from 'lucide-react'
@@ -44,7 +45,7 @@ export default function NavRail({ activeView, onSelect, theme, onToggleTheme, us
 
         {/* Nav Icons */}
         <nav className="flex flex-col items-center gap-2">
-          {NAV_ITEMS.map(({ id, label, icon: Icon, badge }) => {
+          {[...NAV_ITEMS, ...(user?.role === 'ADMIN' ? [{ id: 'admin', label: 'Admin Console', icon: ShieldCheck }] : [])].map(({ id, label, icon: Icon, badge }) => {
             const active = activeView === id
             return (
               <motion.button

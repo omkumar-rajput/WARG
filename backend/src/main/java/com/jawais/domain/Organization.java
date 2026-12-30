@@ -24,6 +24,9 @@ public class Organization {
     @Column(nullable = false, unique = true, length = 80)
     private String slug;
 
+    @Column(name = "invite_code", nullable = false, unique = true, length = 16)
+    private String inviteCode;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -34,6 +37,15 @@ public class Organization {
     public Organization(String name, String slug) {
         this.name = name;
         this.slug = slug;
+        this.inviteCode = generateInviteCode();
+    }
+
+    public void rotateInviteCode() {
+        this.inviteCode = generateInviteCode();
+    }
+
+    private static String generateInviteCode() {
+        return UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
     }
 
     public UUID getId() {
@@ -46,6 +58,10 @@ public class Organization {
 
     public String getSlug() {
         return slug;
+    }
+
+    public String getInviteCode() {
+        return inviteCode;
     }
 
     public Instant getCreatedAt() {
