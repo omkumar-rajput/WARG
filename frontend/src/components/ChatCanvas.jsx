@@ -159,10 +159,14 @@ export default function ChatCanvas({
         >
           <div className="relative shrink-0">
             <div
-              className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold overflow-hidden"
               style={{ background: 'var(--bg-surface-hover)', color: 'var(--text-primary)' }}
             >
-              {conversation.avatar}
+              {conversation.photoUrl ? (
+                <img src={conversation.photoUrl} alt={conversation.name} className="h-full w-full object-cover" />
+              ) : (
+                conversation.avatar
+              )}
             </div>
             {conversation.online && !isBlocked && (
               <span className="online-pulse absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#111b21] bg-[#00a884]" />

@@ -13,6 +13,7 @@ import ChatCanvas from './components/ChatCanvas'
 import InfoDrawer from './components/InfoDrawer'
 import SettingsView from './components/SettingsView'
 import AuthModal from './components/AuthModal'
+import NewChatModal from './components/NewChatModal'
 import {
   ContactsView,
   StarredView,
@@ -48,6 +49,7 @@ export default function App() {
   const [user, setUser] = useState(INITIAL_USER)
   const [isLive, setIsLive] = useState(false)
   const [authOpen, setAuthOpen] = useState(false)
+  const [newChatOpen, setNewChatOpen] = useState(false)
   const stompRef = useRef(null)
 
   const [conversations, setConversations] = useState(INITIAL_CONVERSATIONS)
@@ -89,7 +91,10 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape') setAuthOpen(false)
+      if (e.key === 'Escape') {
+        setAuthOpen(false)
+        setNewChatOpen(false)
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -333,23 +338,33 @@ export default function App() {
   }
 
   function handleNewChat() {
-    const id = `c-new-${Date.now()}`
+    setNewChatOpen(true)
+  }
+
+  function handleCreateGroup({ name, description, photoUrl, members }) {
+    const id = `c-grp-${Date.now()}`
     const conv = {
       id,
       type: 'GROUP',
-      name: `study-room-${conversations.length + 1}`,
-      avatar: 'S',
+      name,
+      description,
+      photoUrl,
+      avatar: name.slice(0, 2).toUpperCase(),
       grad: '',
       pinned: false,
       unread: 0,
-      online: true,
-      subtitle: '1 member • active now',
+      online: members.some((m) => m.online),
+      subtitle: `${members.length + 1} members`,
       typingUsers: [],
-      members: [{ id: 'me', name: user.displayName, role: user.role, avatar: user.avatar, grad: '', online: true }],
+      members: [
+        { id: 'me', name: user.displayName, role: user.role, avatar: user.avatar, grad: '', online: true },
+        ...members,
+      ],
       messages: [],
     }
     setConversations((prev) => [conv, ...prev])
     setSelectedId(id)
+    setInfoOpen(false)
     setActiveView('chats')
   }
 
@@ -495,6 +510,13 @@ export default function App() {
           <AuthModal
             onClose={() => setAuthOpen(false)}
             onAuthenticated={handleAuthenticated}
+          />
+        )}
+        {newChatOpen && (
+          <NewChatModal
+            onClose={() => setNewChatOpen(false)}
+            onStartDm={handleStartChatWithContact}
+            onCreateGroup={handleCreateGroup}
           />
         )}
       </AnimatePresence>

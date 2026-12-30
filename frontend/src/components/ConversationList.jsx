@@ -154,9 +154,13 @@ export default function ConversationList({
                   {/* Avatar + presence */}
                   <div className="relative shrink-0">
                     <div
-                      className={`flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br ${conv.grad} text-sm font-extrabold text-[#09090b] shadow-lg`}
+                      className={`flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br ${conv.grad} text-sm font-extrabold text-[#09090b] shadow-lg overflow-hidden`}
                     >
-                      {conv.avatar}
+                      {conv.photoUrl ? (
+                        <img src={conv.photoUrl} alt={conv.name} className="h-full w-full object-cover" />
+                      ) : (
+                        conv.avatar
+                      )}
                     </div>
                     {conv.online && (
                       <span className="online-pulse absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-[#0e0e12] bg-emerald-400" />

@@ -75,16 +75,25 @@ export default function InfoDrawer({
         >
           <div className="relative mb-4">
             <div
-              className="flex h-28 w-28 items-center justify-center rounded-full text-3xl font-bold"
+              className="flex h-28 w-28 items-center justify-center rounded-full text-3xl font-bold overflow-hidden"
               style={{ background: 'var(--bg-surface-hover)', color: 'var(--text-primary)' }}
             >
-              {conversation.avatar}
+              {conversation.photoUrl ? (
+                <img src={conversation.photoUrl} alt={conversation.name} className="h-full w-full object-cover" />
+              ) : (
+                conversation.avatar
+              )}
             </div>
             {conversation.online && !isBlocked && (
               <span className="online-pulse absolute bottom-1 right-1 h-4 w-4 rounded-full border-2 border-[#111b21] bg-[#00a884]" />
             )}
           </div>
           <h1 className="text-2xl font-bold tracking-tight">{conversation.name}</h1>
+          {conversation.description && (
+            <p className="mt-1.5 max-w-md text-sm" style={{ color: 'var(--text-primary)' }}>
+              {conversation.description}
+            </p>
+          )}
           <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
             {isBlocked ? 'Blocked' : conversation.subtitle}
           </p>
