@@ -41,6 +41,10 @@ export const api = {
     request('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
   login: (payload) =>
     request('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
+  sendResetOtp: (payload) =>
+    request('/api/auth/otp/send-reset', { method: 'POST', body: JSON.stringify(payload) }),
+  resetPassword: (payload) =>
+    request('/api/auth/reset-password', { method: 'POST', body: JSON.stringify(payload) }),
   me: () => request('/api/users/me'),
   listUsers: () => request('/api/users'),
   listConversations: () => request('/api/conversations'),

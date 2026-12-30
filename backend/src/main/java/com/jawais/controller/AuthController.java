@@ -4,8 +4,10 @@ import com.jawais.dto.AuthResponse;
 import com.jawais.dto.FoundWorkspaceRequest;
 import com.jawais.dto.LoginRequest;
 import com.jawais.dto.RegisterRequest;
+import com.jawais.dto.ResetPasswordRequest;
 import com.jawais.dto.SendOrgOtpRequest;
 import com.jawais.dto.SendOtpRequest;
+import com.jawais.dto.SendResetOtpRequest;
 import com.jawais.service.AuthService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -78,5 +80,28 @@ public class AuthController {
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);
+    }
+
+    @PostMapping("/otp/send-reset")
+    public Map<String, Object> sendResetOtp(@Valid @RequestBody SendResetOtpRequest request) {
+        var result = authService.requestPasswordResetOtp(request.organizationSlug(), request.email());
+        if ("email".equals(result.delivery())) {
+            return Map.of(
+                    "message", "Password reset code sent to " + request.email(),
+                    "delivery", "email",
+                    "expiresInSeconds", 300
+            );
+        }
+        return Map.of(
+                "message", "Password reset code issued (local dev mode)",
+                "delivery", "dev",
+                "expiresInSeconds", 300,
+                "devOtp", result.devOtp()
+        );
+    }
+
+    @PostMapping("/reset-password")
+    public AuthResponse resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        return authService.resetPassword(request);
     }
 }

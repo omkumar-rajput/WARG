@@ -7,6 +7,7 @@ import com.jawais.dto.AuthResponse;
 import com.jawais.dto.FoundWorkspaceRequest;
 import com.jawais.dto.LoginRequest;
 import com.jawais.dto.RegisterRequest;
+import com.jawais.dto.ResetPasswordRequest;
 import com.jawais.dto.UserResponse;
 import com.jawais.exception.ConflictException;
 import com.jawais.exception.NotFoundException;
@@ -131,6 +132,38 @@ public class AuthService {
         }
 
         return toAuthResponse(user);
+    }
+
+    @Transactional(readOnly = true)
+    public OtpService.OtpDispatchResult requestPasswordResetOtp(String organizationSlug, String email) {
+        String normalizedSlug = organizationSlug.trim().toLowerCase();
+        Organization org = organizationRepository.findBySlug(normalizedSlug)
+                .orElseThrow(() -> new NotFoundException("Workspace not found: " + normalizedSlug));
+
+        String normalizedEmail = email.trim().toLowerCase();
+        userRepository.findByOrganizationIdAndEmailIgnoreCase(org.getId(), normalizedEmail)
+                .orElseThrow(() -> new NotFoundException("No account found with this email in workspace '" + normalizedSlug + "'."));
+
+        return otpService.generateAndSend(normalizedEmail);
+    }
+
+    @Transactional
+    public AuthResponse resetPassword(ResetPasswordRequest request) {
+        String normalizedSlug = request.organizationSlug().trim().toLowerCase();
+        Organization org = organizationRepository.findBySlug(normalizedSlug)
+                .orElseThrow(() -> new NotFoundException("Workspace not found: " + normalizedSlug));
+
+        String normalizedEmail = request.email().trim().toLowerCase();
+        User user = userRepository.findByOrganizationIdAndEmailIgnoreCase(org.getId(), normalizedEmail)
+                .orElseThrow(() -> new NotFoundException("No account found with this email in workspace '" + normalizedSlug + "'."));
+
+        // Verify one-time OTP before replacing the BCrypt password hash
+        otpService.verifyAndConsume(normalizedEmail, request.otp());
+
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        User saved = userRepository.save(user);
+
+        return toAuthResponse(saved);
     }
 
     private AuthResponse toAuthResponse(User user) {

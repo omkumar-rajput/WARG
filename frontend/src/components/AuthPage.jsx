@@ -64,7 +64,7 @@ function AstrolabeRings() {
 }
 
 export default function AuthPage({ onAuthenticated }) {
-  const [mode, setMode] = useState('register') // 'register' | 'login' | 'org'
+  const [mode, setMode] = useState('register') // 'register' | 'login' | 'org' | 'reset'
   const [otpStep, setOtpStep] = useState(false)
   const [orgSlug, setOrgSlug] = useState('')
   const [orgName, setOrgName] = useState('')
@@ -95,11 +95,20 @@ export default function AuthPage({ onAuthenticated }) {
         organizationSlug: slug,
         email: email.trim().toLowerCase(),
       }
-      const res = mode === 'org' ? await api.sendOrgOtp(payload) : await api.sendOtp(payload)
+      const res =
+        mode === 'org'
+          ? await api.sendOrgOtp(payload)
+          : mode === 'reset'
+            ? await api.sendResetOtp(payload)
+            : await api.sendOtp(payload)
       setOtpStep(true)
       setResendTimer(30)
       setDevOtpHint(res?.devOtp || '')
-      setNotice(`Verification code sent to ${email.trim().toLowerCase()}.`)
+      setNotice(
+        mode === 'reset'
+          ? `Reset code sent to ${email.trim().toLowerCase()}.`
+          : `Verification code sent to ${email.trim().toLowerCase()}.`
+      )
     } catch (err) {
       setError(err.message || 'Could not send verification code.')
     } finally {
@@ -114,7 +123,7 @@ export default function AuthPage({ onAuthenticated }) {
 
     const slug = orgSlug.trim().toLowerCase()
 
-    if ((mode === 'register' || mode === 'org') && !otpStep) {
+    if ((mode === 'register' || mode === 'org' || mode === 'reset') && !otpStep) {
       await requestOtp()
       return
     }
@@ -139,11 +148,18 @@ export default function AuthPage({ onAuthenticated }) {
                 password,
                 otp: otp.trim(),
               })
-            : await api.login({
-                organizationSlug: slug,
-                email: email.trim().toLowerCase(),
-                password,
-              })
+            : mode === 'reset'
+              ? await api.resetPassword({
+                  organizationSlug: slug,
+                  email: email.trim().toLowerCase(),
+                  otp: otp.trim(),
+                  newPassword: password,
+                })
+              : await api.login({
+                  organizationSlug: slug,
+                  email: email.trim().toLowerCase(),
+                  password,
+                })
 
       saveToken(res.accessToken)
       localStorage.setItem('jawais_org_slug', slug)
@@ -267,11 +283,13 @@ export default function AuthPage({ onAuthenticated }) {
               {mode === 'register' && (otpStep ? 'Verify Email' : 'Create Account')}
               {mode === 'login' && 'Enter Workspace'}
               {mode === 'org' && (otpStep ? 'Verify Founder' : 'Found Workspace')}
+              {mode === 'reset' && (otpStep ? 'Set New Password' : 'Reset Password')}
             </h2>
             <p className="mt-1.5 text-xs text-[#8f8b82]">
               {mode === 'register' && (otpStep ? `Enter the 6-digit code sent to ${email}.` : 'Register with your work or institute email.')}
               {mode === 'login' && 'Sign in with your verified credentials.'}
               {mode === 'org' && (otpStep ? `Verify ${email} to create workspace "${orgName}".` : 'Enter organization & founder details. You become Admin automatically after OTP verification.')}
+              {mode === 'reset' && (otpStep ? `Enter the 6-digit code sent to ${email} and choose a new password.` : 'Enter your workspace ID and email to receive a one-time reset code.')}
             </p>
           </div>
 
@@ -308,7 +326,7 @@ export default function AuthPage({ onAuthenticated }) {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <AnimatePresence mode="wait">
-              {(mode === 'register' || mode === 'org') && otpStep ? (
+              {(mode === 'register' || mode === 'org' || mode === 'reset') && otpStep ? (
                 <motion.div
                   key="otp"
                   initial={{ opacity: 0, x: 10 }}
@@ -344,6 +362,38 @@ export default function AuthPage({ onAuthenticated }) {
                     className="w-full border bg-[#13161d] px-4 py-3.5 text-center font-mono text-2xl font-bold tracking-[0.5em] text-[#f3efe6] outline-none transition-colors focus:border-[#c9a96e]"
                     style={{ borderColor: 'rgba(201,169,110,0.2)', borderRadius: '6px' }}
                   />
+
+                  {mode === 'reset' && (
+                    <div>
+                      <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-[0.14em] text-[#8f8b82]">
+                        New Password
+                      </label>
+                      <div className="relative">
+                        <input
+                          required
+                          minLength={8}
+                          type={showPw ? 'text' : 'password'}
+                          autoComplete="new-password"
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="Minimum 8 characters"
+                          className="w-full border bg-[#13161d] pl-3.5 pr-10 py-2.5 text-sm text-[#f3efe6] placeholder-[#52545c] outline-none transition-colors focus:border-[#c9a96e]"
+                          style={{ borderColor: 'rgba(201,169,110,0.16)', borderRadius: '6px' }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPw((s) => !s)}
+                          className="absolute right-3 top-2.5 text-[#6e6c67] hover:text-[#e6d3ad] cursor-pointer"
+                          aria-label="Toggle password visibility"
+                        >
+                          {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {devOtpHint && (
                     <div
@@ -399,6 +449,9 @@ export default function AuthPage({ onAuthenticated }) {
                     </label>
                     <input
                       required
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
                       value={orgSlug}
                       onChange={(e) => setOrgSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
                       placeholder="my-workspace"
@@ -434,6 +487,9 @@ export default function AuthPage({ onAuthenticated }) {
                       required
                       type="email"
                       autoComplete="email"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="name@organization.com"
@@ -442,32 +498,62 @@ export default function AuthPage({ onAuthenticated }) {
                     />
                   </div>
 
-                  <div>
-                    <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-[0.14em] text-[#8f8b82]">
-                      Password
-                    </label>
-                    <div className="relative">
-                      <input
-                        required
-                        minLength={8}
-                        type={showPw ? 'text' : 'password'}
-                        autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Minimum 8 characters"
-                        className="w-full border bg-[#13161d] pl-3.5 pr-10 py-2.5 text-sm text-[#f3efe6] placeholder-[#52545c] outline-none transition-colors focus:border-[#c9a96e]"
-                        style={{ borderColor: 'rgba(201,169,110,0.16)', borderRadius: '6px' }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPw((s) => !s)}
-                        className="absolute right-3 top-2.5 text-[#6e6c67] hover:text-[#e6d3ad] cursor-pointer"
-                        aria-label="Toggle password visibility"
-                      >
-                        {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </button>
+                  {mode !== 'reset' && (
+                    <div>
+                      <div className="mb-1.5 flex items-center justify-between">
+                        <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#8f8b82]">
+                          Password
+                        </label>
+                        {mode === 'login' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPassword('')
+                              switchMode('reset')
+                            }}
+                            className="text-[11px] font-medium text-[#c9a96e] hover:opacity-80 cursor-pointer"
+                          >
+                            Forgot password?
+                          </button>
+                        )}
+                      </div>
+                      <div className="relative">
+                        <input
+                          required
+                          minLength={8}
+                          type={showPw ? 'text' : 'password'}
+                          autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="Minimum 8 characters"
+                          className="w-full border bg-[#13161d] pl-3.5 pr-10 py-2.5 text-sm text-[#f3efe6] placeholder-[#52545c] outline-none transition-colors focus:border-[#c9a96e]"
+                          style={{ borderColor: 'rgba(201,169,110,0.16)', borderRadius: '6px' }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPw((s) => !s)}
+                          className="absolute right-3 top-2.5 text-[#6e6c67] hover:text-[#e6d3ad] cursor-pointer"
+                          aria-label="Toggle password visibility"
+                        >
+                          {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
+                      </div>
                     </div>
-                  </div>
+                  )}
+
+                  {mode === 'reset' && (
+                    <button
+                      type="button"
+                      onClick={() => switchMode('login')}
+                      className="flex items-center gap-1 text-xs font-medium text-[#c9a96e] hover:opacity-80 cursor-pointer"
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                      Back to Sign In
+                    </button>
+                  )}
                 </motion.div>
               )}
             </AnimatePresence>
@@ -486,7 +572,7 @@ export default function AuthPage({ onAuthenticated }) {
 
             <button
               type="submit"
-              disabled={loading || ((mode === 'register' || mode === 'org') && otpStep && otp.length !== 6)}
+              disabled={loading || ((mode === 'register' || mode === 'org' || mode === 'reset') && otpStep && otp.length !== 6)}
               className="mt-2 flex w-full items-center justify-center gap-2 py-3 text-xs font-bold uppercase tracking-[0.2em] text-[#090a0d] transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-45"
               style={{
                 background: 'linear-gradient(135deg, #d7bc83 0%, #b89352 100%)',
@@ -504,7 +590,11 @@ export default function AuthPage({ onAuthenticated }) {
                       ? otpStep
                         ? 'Verify & Enter'
                         : 'Send Verification OTP'
-                      : 'Sign In'}
+                      : mode === 'reset'
+                        ? otpStep
+                          ? 'Reset & Sign In'
+                          : 'Send Reset Code'
+                        : 'Sign In'}
               </span>
               {!loading && <ArrowRight className="h-4 w-4" />}
             </button>
