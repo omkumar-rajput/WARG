@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@stomp/stompjs": "^7.1.1",
+    "emoji-picker-react": "^5.8.1",
     "framer-motion": "^12.6.2",
     "lucide-react": "^0.487.0",
     "react": "^19.0.0",

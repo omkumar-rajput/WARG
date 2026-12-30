@@ -344,11 +344,21 @@ export default function ChatCanvas({
                           )}
 
                           {msg.kind === 'gif' && msg.gif && (
-                            <div className={`mb-1 flex w-48 flex-col items-center justify-center rounded-xl bg-gradient-to-br ${msg.gif.gradient} p-3 text-[#09090b]`}>
-                              <span className="text-3xl mb-0.5">{msg.gif.emoji}</span>
-                              <span className="text-xs font-extrabold">{msg.gif.title}</span>
-                              <span className="text-[10px] font-medium opacity-75">{msg.gif.subtitle}</span>
-                            </div>
+                            msg.gif.url ? (
+                              <div className="mb-1 overflow-hidden rounded-xl">
+                                <img
+                                  src={msg.gif.url}
+                                  alt={msg.gif.title || 'GIF'}
+                                  className="max-h-56 w-56 rounded-xl object-cover"
+                                />
+                              </div>
+                            ) : (
+                              <div className={`mb-1 flex w-48 flex-col items-center justify-center rounded-xl bg-gradient-to-br ${msg.gif.gradient} p-3 text-[#09090b]`}>
+                                <span className="text-3xl mb-0.5">{msg.gif.emoji}</span>
+                                <span className="text-xs font-extrabold">{msg.gif.title}</span>
+                                <span className="text-[10px] font-medium opacity-75">{msg.gif.subtitle}</span>
+                              </div>
+                            )
                           )}
 
                           {msg.kind !== 'gif' && (
@@ -491,6 +501,7 @@ export default function ChatCanvas({
                     setPickerOpen(false)
                   }}
                   onClose={() => setPickerOpen(false)}
+                  theme={document.documentElement.classList.contains('light') ? 'light' : 'dark'}
                 />
               )}
             </AnimatePresence>
