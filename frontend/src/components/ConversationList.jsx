@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion'
-import { Search, Plus, Pin, Hash, Sparkles } from 'lucide-react'
+import { Search, Plus, Pin, BellOff, Hash, Sparkles } from 'lucide-react'
 import ReadStatus from './ReadStatus'
 
 const TABS = [
@@ -173,6 +173,10 @@ export default function ConversationList({
                         {conv.name}
                         {conv.pinned && (
                           <Pin className="h-3 w-3 shrink-0 opacity-50" />
+                        )}
+                        {(conv.mutedUntil === 'always' ||
+                          (typeof conv.mutedUntil === 'number' && conv.mutedUntil > Date.now())) && (
+                          <BellOff className="h-3 w-3 shrink-0 opacity-50" title="Muted" />
                         )}
                       </span>
                       <span className="shrink-0 font-mono text-[10px]" style={{ color: 'var(--text-muted)' }}>

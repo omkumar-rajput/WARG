@@ -315,6 +315,18 @@ export default function App() {
     )
   }
 
+  function handleSetMute(duration) {
+    if (!selectedConv) return
+    let mutedUntil = null
+    if (duration === '1h') mutedUntil = Date.now() + 60 * 60 * 1000
+    else if (duration === '8h') mutedUntil = Date.now() + 8 * 60 * 60 * 1000
+    else if (duration === 'always') mutedUntil = 'always'
+
+    setConversations((prev) =>
+      prev.map((c) => (c.id === selectedConv.id ? { ...c, mutedUntil } : c)),
+    )
+  }
+
   function handleSelectConversation(id) {
     setSelectedId(id)
     setInfoOpen(false)
@@ -403,6 +415,7 @@ export default function App() {
               conversation={selectedConv}
               onClose={() => setInfoOpen(false)}
               onTogglePin={handleTogglePin}
+              onSetMute={handleSetMute}
               wallpaperId={wallpaperId}
               onSelectWallpaper={(id) => {
                 setCustomWallpaperUrl(null)

@@ -1,8 +1,10 @@
-import { motion } from 'framer-motion'
+import { useState } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
 import {
   ChevronLeft,
   Pin,
   BellOff,
+  Bell,
   Image as ImageIcon,
   ShieldCheck,
   Users,
@@ -17,6 +19,7 @@ export default function InfoDrawer({
   conversation,
   onClose,
   onTogglePin,
+  onSetMute,
   wallpaperId,
   onSelectWallpaper,
   onClearChat,
@@ -25,6 +28,16 @@ export default function InfoDrawer({
   isBlocked,
   onToggleBlock,
 }) {
+  const [muteMenuOpen, setMuteMenuOpen] = useState(false)
+  const isMuted = Boolean(
+    conversation.mutedUntil === 'always' ||
+      (typeof conversation.mutedUntil === 'number' && conversation.mutedUntil > Date.now()),
+  )
+  const muteLabel = !isMuted
+    ? 'Mute'
+    : conversation.mutedUntil === 'always'
+      ? 'Muted'
+      : `Muted • ${Math.max(1, Math.ceil((conversation.mutedUntil - Date.now()) / (60 * 60 * 1000)))}h`
   const mediaMessages = conversation.messages.filter(
     (m) => !m.deletedForEveryone && (m.kind === 'image' || m.kind === 'gif'),
   )
@@ -89,13 +102,58 @@ export default function InfoDrawer({
               <Pin className="h-3.5 w-3.5" />
               {conversation.pinned ? 'Pinned' : 'Pin chat'}
             </button>
-            <button
-              className="flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-semibold cursor-pointer"
-              style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-            >
-              <BellOff className="h-3.5 w-3.5" />
-              Mute
-            </button>
+
+            <div className="relative">
+              <button
+                onClick={() => {
+                  if (isMuted) {
+                    onSetMute(null)
+                    setMuteMenuOpen(false)
+                  } else {
+                    setMuteMenuOpen((o) => !o)
+                  }
+                }}
+                className="flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-semibold cursor-pointer"
+                style={{
+                  background: isMuted ? 'rgb(var(--accent-rgb) / 0.14)' : 'var(--bg-surface)',
+                  borderColor: isMuted ? 'var(--accent)' : 'var(--border-subtle)',
+                  color: isMuted ? 'var(--accent)' : 'var(--text-primary)',
+                }}
+              >
+                {isMuted ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
+                {isMuted ? `${muteLabel} (Unmute)` : 'Mute'}
+              </button>
+
+              <AnimatePresence>
+                {muteMenuOpen && !isMuted && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 4, scale: 0.95 }}
+                    transition={{ duration: 0.14 }}
+                    className="absolute left-1/2 top-11 z-30 w-48 -translate-x-1/2 overflow-hidden rounded-2xl border p-1.5 shadow-2xl backdrop-blur-xl"
+                    style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-strong)' }}
+                  >
+                    {[
+                      { id: '1h', label: '1 hour' },
+                      { id: '8h', label: '8 hours' },
+                      { id: 'always', label: 'Until I change it' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        onClick={() => {
+                          onSetMute(opt.id)
+                          setMuteMenuOpen(false)
+                        }}
+                        className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold hover:bg-white/10 cursor-pointer"
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
         </section>
 
