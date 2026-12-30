@@ -50,14 +50,6 @@ export default function ConversationList({
               {filtered.length}
             </span>
           </h1>
-          <button
-            onClick={onOpenAuth}
-            className="mt-0.5 flex items-center gap-1.5 text-[11px] font-medium transition-opacity hover:opacity-100 opacity-80 cursor-pointer"
-            style={{ color: isLive ? '#34d399' : 'var(--text-muted)' }}
-          >
-            <span className={`h-1.5 w-1.5 rounded-full ${isLive ? 'bg-emerald-400 online-pulse' : 'bg-amber-400'}`} />
-            {isLive ? 'Live Cluster Connected' : 'Demo Mode • Connect Backend'}
-          </button>
         </div>
 
         <motion.button

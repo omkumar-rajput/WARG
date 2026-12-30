@@ -246,7 +246,7 @@ export function ProfileView({ user, isLive, onUpdateProfile }) {
 
           <div className="flex items-center justify-between pt-2">
             <span className="font-mono text-[11px]" style={{ color: isLive ? '#00a884' : 'var(--text-muted)' }}>
-              {isLive ? '● Live cluster connected' : '● Demo mode'}
+              {isLive ? '● Connected' : ''}
             </span>
             <motion.button
               type="submit"
