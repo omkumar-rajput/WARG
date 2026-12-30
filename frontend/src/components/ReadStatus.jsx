@@ -1,29 +1,29 @@
+import { Check, CheckCheck } from 'lucide-react'
+
 /**
- * 3-stage real 3D egg-hatching read status (Microsoft Fluent UI 3D Emoji, MIT).
- * Plain <img> with zero transition delay so every event updates instantaneously:
- * - sent:      /status/egg_3d.png            (full egg)
- * - delivered: /status/hatching_chick_3d.png (half-cracked egg with chick)
- * - read:      /status/baby_chick_3d.png     (full hatched chick)
+ * Clean WhatsApp-style tick status indicator:
+ * - sent:      single subtle check
+ * - delivered: double subtle check
+ * - read:      double sky-blue check (--status-read)
  */
-const STAGES = {
-  sent: { src: '/status/egg_3d.png', label: 'Sent' },
-  delivered: { src: '/status/hatching_chick_3d.png', label: 'Delivered' },
-  read: { src: '/status/baby_chick_3d.png', label: 'Seen' },
-}
+export default function ReadStatus({ status = 'read', size = 14 }) {
+  if (status === 'sent') {
+    return (
+      <span title="Sent" aria-label="Message sent" className="inline-flex shrink-0 items-center">
+        <Check style={{ width: size, height: size }} strokeWidth={2.2} />
+      </span>
+    )
+  }
 
-export default function ReadStatus({ status = 'read', size = 18 }) {
-  const stage = STAGES[status] || STAGES.read
-
+  const isRead = status === 'read'
   return (
-    <img
-      src={stage.src}
-      alt={stage.label}
-      title={stage.label}
-      draggable={false}
-      width={size}
-      height={size}
-      style={{ width: size, height: size }}
-      className="inline-block shrink-0 align-middle object-contain select-none"
-    />
+    <span
+      title={isRead ? 'Read' : 'Delivered'}
+      aria-label={isRead ? 'Message read' : 'Message delivered'}
+      className="inline-flex shrink-0 items-center"
+      style={isRead ? { color: 'var(--status-read)' } : undefined}
+    >
+      <CheckCheck style={{ width: size, height: size }} strokeWidth={2.2} />
+    </span>
   )
 }

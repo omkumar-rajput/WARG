@@ -153,8 +153,8 @@ export default function SettingsView({
                 <ToggleRow
                   checked={prefs.readReceipts}
                   onChange={(v) => onUpdatePrefs({ readReceipts: v })}
-                  label="Egg hatch read status"
-                  desc="Egg (sent) → hatching (delivered) → chick (seen)"
+                  label="Read receipts"
+                  desc="Show double-tick seen status on messages"
                 />
               </div>
 
@@ -263,18 +263,18 @@ export default function SettingsView({
                       </div>
                     </div>
 
-                    {/* Egg-Hatching Read Status Guide */}
+                    {/* Read Status Guide */}
                     <div className="rounded-xl p-3.5" style={{ background: 'var(--bg-surface)' }}>
                       <p className="text-xs font-semibold mb-2.5" style={{ color: 'var(--text-secondary)' }}>
-                        Read status progression
+                        Read receipt ticks
                       </p>
                       <div
                         className="flex flex-wrap items-center justify-between gap-3 rounded-lg px-3.5 py-2.5 text-xs font-medium"
                         style={{ background: 'var(--bubble-out)', color: 'var(--bubble-out-ink)' }}
                       >
-                        <span className="flex items-center gap-2"><ReadStatus status="sent" size={22} /> Sent</span>
-                        <span className="flex items-center gap-2"><ReadStatus status="delivered" size={22} /> Delivered</span>
-                        <span className="flex items-center gap-2"><ReadStatus status="read" size={22} /> Seen</span>
+                        <span className="flex items-center gap-1.5"><ReadStatus status="sent" size={15} /> Sent</span>
+                        <span className="flex items-center gap-1.5"><ReadStatus status="delivered" size={15} /> Delivered</span>
+                        <span className="flex items-center gap-1.5"><ReadStatus status="read" size={15} /> Read</span>
                       </div>
                     </div>
                   </div>
