@@ -362,10 +362,10 @@ export default function ChatCanvas({
                           )}
 
                           {msg.kind !== 'gif' && (
-                            <p className="whitespace-pre-wrap leading-relaxed">
+                            <p className="whitespace-pre-wrap leading-relaxed pb-[2px]">
                               <span>{msg.content}</span>
                               <span
-                                className="float-right ml-2.5 mt-[5px] inline-flex items-center gap-1 whitespace-nowrap font-mono text-[10px] leading-none opacity-70 select-none"
+                                className="relative top-[5px] float-right ml-2.5 mt-[3px] inline-flex items-center gap-1 whitespace-nowrap font-mono text-[10px] leading-none opacity-70 select-none"
                               >
                                 {msg.starred && <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />}
                                 <span>{msg.time}</span>
