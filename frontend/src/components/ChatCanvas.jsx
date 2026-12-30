@@ -25,6 +25,7 @@ import {
   Eraser,
   Download,
   LogOut,
+  Lock,
 } from 'lucide-react'
 import { QUICK_EMOJIS } from '../data/mockData'
 import EmojiGifPicker from './EmojiGifPicker'
@@ -453,6 +454,28 @@ export default function ChatCanvas({
         </div>
 
         <div className={densityGap}>
+          {/* Centered workspace privacy notice — disappears as soon as you send your first message */}
+          {!conversation.messages.some((m) => m.senderId === 'me') && (
+            <div className="flex justify-center py-2">
+              <div
+                className="flex max-w-sm items-start gap-2 rounded-xl border px-3.5 py-2.5 text-center text-[11px] leading-relaxed shadow-sm backdrop-blur-md"
+                style={{
+                  background: 'var(--bg-pane)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                <p>
+                  <Lock className="mr-1 -mt-0.5 inline h-3 w-3" style={{ color: 'var(--accent)' }} />
+                  <strong className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                    Private to your workspace.
+                  </strong>{' '}
+                  Only members of this chat can read or share messages here. Say hi to get started.
+                </p>
+              </div>
+            </div>
+          )}
+
           <AnimatePresence initial={false}>
             {conversation.messages
               .filter((m) =>
