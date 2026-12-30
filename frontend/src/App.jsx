@@ -28,18 +28,23 @@ function formatNow() {
 export default function App() {
   const [activeView, setActiveView] = useState('chats')
   const [theme, setTheme] = useState(() => localStorage.getItem('jawais_theme') || 'dark')
-  const [accentId, setAccentId] = useState(() => localStorage.getItem('jawais_accent') || 'lime')
-  const [wallpaperId, setWallpaperId] = useState(() => localStorage.getItem('jawais_wp') || 'obsidian-mesh')
+  const [accentId, setAccentId] = useState(() => {
+    const saved = localStorage.getItem('jawais_accent')
+    return ACCENT_THEMES.some((a) => a.id === saved) ? saved : 'sage'
+  })
+  const [wallpaperId, setWallpaperId] = useState(() => localStorage.getItem('jawais_wp') || 'pure')
   const [customWallpaperUrl, setCustomWallpaperUrl] = useState(null)
   const [wallpaperBlur, setWallpaperBlur] = useState(0)
-  const [wallpaperDim, setWallpaperDim] = useState(12)
+  const [wallpaperDim, setWallpaperDim] = useState(0)
   const [bubbleStyle, setBubbleStyle] = useState('glass')
   const [density, setDensity] = useState('cozy')
   const [prefs, setPrefs] = useState({
     sounds: true,
     desktopAlerts: true,
+    showPreview: true,
     readReceipts: true,
     typingIndicator: true,
+    showOnline: true,
   })
 
   const [user, setUser] = useState(INITIAL_USER)
@@ -49,20 +54,21 @@ export default function App() {
 
   const [conversations, setConversations] = useState(INITIAL_CONVERSATIONS)
   const [selectedId, setSelectedId] = useState(INITIAL_CONVERSATIONS[0].id)
+  const [blockedNames, setBlockedNames] = useState([])
   const [search, setSearch] = useState('')
   const [tab, setTab] = useState('all')
   const [infoOpen, setInfoOpen] = useState(true)
 
   const selectedConv = useMemo(
-    () => conversations.find((c) => c.id === selectedId) || conversations[0],
+    () => conversations.find((c) => c.id === selectedId) || conversations[0] || null,
     [conversations, selectedId],
   )
   const activeWallpaper = useMemo(
     () => WALLPAPERS.find((w) => w.id === wallpaperId) || WALLPAPERS[0],
     [wallpaperId],
   )
+  const isSelectedBlocked = Boolean(selectedConv && blockedNames.includes(selectedConv.name))
 
-  // Apply Dark / Light theme live
   useEffect(() => {
     const root = document.documentElement
     root.classList.remove('dark', 'light')
@@ -70,7 +76,6 @@ export default function App() {
     localStorage.setItem('jawais_theme', theme)
   }, [theme])
 
-  // Apply Accent color live
   useEffect(() => {
     const accent = ACCENT_THEMES.find((a) => a.id === accentId) || ACCENT_THEMES[0]
     const root = document.documentElement
@@ -84,7 +89,6 @@ export default function App() {
     localStorage.setItem('jawais_wp', wallpaperId)
   }, [wallpaperId])
 
-  // Keyboard shortcut: Esc closes modals
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape') setAuthOpen(false)
@@ -93,11 +97,11 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // Cleanup STOMP on unmount
   useEffect(() => () => stompRef.current?.deactivate(), [])
 
   function handleAuthenticated(backendUser, orgSlug, token) {
-    setUser({
+    setUser((prev) => ({
+      ...prev,
       id: backendUser.id,
       displayName: backendUser.displayName,
       email: backendUser.email,
@@ -105,9 +109,7 @@ export default function App() {
       orgSlug,
       orgName: orgSlug,
       avatar: backendUser.displayName.slice(0, 2).toUpperCase(),
-      avatarGrad: 'from-lime-400 to-emerald-500',
-      bio: 'Authenticated via stateless JWT on the live Spring Boot cluster.',
-    })
+    }))
     setIsLive(true)
     api.heartbeat().catch(() => {})
 
@@ -118,14 +120,18 @@ export default function App() {
     stompRef.current = client
   }
 
+  function handleUpdateProfile(patch) {
+    setUser((prev) => ({ ...prev, ...patch }))
+  }
+
   function appendMessage(convId, newMsg) {
     setConversations((prev) =>
       prev.map((c) => (c.id === convId ? { ...c, unread: 0, messages: [...c.messages, newMsg] } : c)),
     )
-    // Simulate smooth Sent -> Delivered -> Read tick progression
+    // Demo panda progression: Sleeping (sent) -> Waking up (delivered) -> Awake & happy (read)
     if (newMsg.senderId === 'me') {
-      setTimeout(() => updateMsgStatus(convId, newMsg.id, 'delivered'), 650)
-      setTimeout(() => updateMsgStatus(convId, newMsg.id, 'read'), 1500)
+      setTimeout(() => updateMsgStatus(convId, newMsg.id, 'delivered'), 1600)
+      setTimeout(() => updateMsgStatus(convId, newMsg.id, 'read'), 3200)
     }
   }
 
@@ -140,12 +146,12 @@ export default function App() {
   }
 
   function handleSendMessage(content, replyTo) {
+    if (!selectedConv) return
     appendMessage(selectedConv.id, {
       id: `m-${Date.now()}`,
       senderId: 'me',
       senderName: user.displayName,
       avatar: user.avatar,
-      grad: user.avatarGrad || 'from-lime-400 to-emerald-500',
       content,
       time: formatNow(),
       date: 'Today',
@@ -156,6 +162,7 @@ export default function App() {
   }
 
   function handleSendGif(gif) {
+    if (!selectedConv) return
     appendMessage(selectedConv.id, {
       id: `g-${Date.now()}`,
       senderId: 'me',
@@ -171,6 +178,7 @@ export default function App() {
   }
 
   function handleSendVoice() {
+    if (!selectedConv) return
     appendMessage(selectedConv.id, {
       id: `v-${Date.now()}`,
       senderId: 'me',
@@ -186,6 +194,7 @@ export default function App() {
   }
 
   function handleSendImage(imageTitle, imageUrl) {
+    if (!selectedConv) return
     appendMessage(selectedConv.id, {
       id: `i-${Date.now()}`,
       senderId: 'me',
@@ -202,6 +211,7 @@ export default function App() {
   }
 
   function handleToggleReaction(msgId, emoji) {
+    if (!selectedConv) return
     setConversations((prev) =>
       prev.map((c) => {
         if (c.id !== selectedConv.id) return c
@@ -210,8 +220,7 @@ export default function App() {
           messages: c.messages.map((m) => {
             if (m.id !== msgId) return m
             const next = { ...(m.reactions || {}) }
-            if (next[emoji]) next[emoji] = next[emoji] + 1
-            else next[emoji] = 1
+            next[emoji] = (next[emoji] || 0) + 1
             return { ...m, reactions: next }
           }),
         }
@@ -220,6 +229,7 @@ export default function App() {
   }
 
   function handleToggleStar(msgId) {
+    if (!selectedConv) return
     setConversations((prev) =>
       prev.map((c) =>
         c.id === selectedConv.id
@@ -229,7 +239,53 @@ export default function App() {
     )
   }
 
+  function handleDeleteMessage(msgId, scope) {
+    if (!selectedConv) return
+    setConversations((prev) =>
+      prev.map((c) => {
+        if (c.id !== selectedConv.id) return c
+        if (scope === 'everyone') {
+          return {
+            ...c,
+            messages: c.messages.map((m) =>
+              m.id === msgId ? { ...m, deletedForEveryone: true, content: '', reactions: {} } : m,
+            ),
+          }
+        }
+        return { ...c, messages: c.messages.filter((m) => m.id !== msgId) }
+      }),
+    )
+  }
+
+  function handleClearChat() {
+    if (!selectedConv) return
+    setConversations((prev) => prev.map((c) => (c.id === selectedConv.id ? { ...c, messages: [] } : c)))
+  }
+
+  function handleDeleteChat() {
+    if (!selectedConv) return
+    setConversations((prev) => {
+      const next = prev.filter((c) => c.id !== selectedConv.id)
+      setSelectedId(next[0]?.id || null)
+      return next
+    })
+  }
+
+  function handleExitGroup() {
+    handleDeleteChat()
+  }
+
+  function handleToggleBlock() {
+    if (!selectedConv) return
+    setBlockedNames((prev) =>
+      prev.includes(selectedConv.name)
+        ? prev.filter((n) => n !== selectedConv.name)
+        : [...prev, selectedConv.name],
+    )
+  }
+
   function handleTogglePin() {
+    if (!selectedConv) return
     setConversations((prev) =>
       prev.map((c) => (c.id === selectedConv.id ? { ...c, pinned: !c.pinned } : c)),
     )
@@ -247,14 +303,14 @@ export default function App() {
       id,
       type: 'GROUP',
       name: `study-room-${conversations.length + 1}`,
-      avatar: '⚡',
-      grad: 'from-fuchsia-500 to-cyan-400',
+      avatar: 'S',
+      grad: '',
       pinned: false,
       unread: 0,
       online: true,
-      subtitle: 'Fresh channel • 1 online',
+      subtitle: '1 member • active now',
       typingUsers: [],
-      members: [{ id: 'me', name: user.displayName, role: user.role, avatar: user.avatar, grad: 'from-lime-400 to-emerald-500', online: true }],
+      members: [{ id: 'me', name: user.displayName, role: user.role, avatar: user.avatar, grad: '', online: true }],
       messages: [],
     }
     setConversations((prev) => [conv, ...prev])
@@ -281,7 +337,7 @@ export default function App() {
       subtitle: contact.status,
       typingUsers: [],
       members: [
-        { id: 'me', name: user.displayName, role: user.role, avatar: user.avatar, grad: 'from-lime-400 to-emerald-500', online: true },
+        { id: 'me', name: user.displayName, role: user.role, avatar: user.avatar, grad: '', online: true },
         contact,
       ],
       messages: [],
@@ -327,12 +383,15 @@ export default function App() {
             density={density}
             showTyping={prefs.typingIndicator}
             showReadReceipts={prefs.readReceipts}
+            isBlocked={isSelectedBlocked}
+            onUnblock={handleToggleBlock}
             onSendMessage={handleSendMessage}
             onSendGif={handleSendGif}
             onSendVoice={handleSendVoice}
             onSendImage={handleSendImage}
             onToggleReaction={handleToggleReaction}
             onToggleStar={handleToggleStar}
+            onDeleteMessage={handleDeleteMessage}
             onToggleInfo={() => setInfoOpen((o) => !o)}
             infoOpen={infoOpen}
             onOpenWallpaperSettings={() => setActiveView('settings')}
@@ -348,6 +407,11 @@ export default function App() {
                   setCustomWallpaperUrl(null)
                   setWallpaperId(id)
                 }}
+                onClearChat={handleClearChat}
+                onDeleteChat={handleDeleteChat}
+                onExitGroup={handleExitGroup}
+                isBlocked={isSelectedBlocked}
+                onToggleBlock={handleToggleBlock}
               />
             )}
           </AnimatePresence>
@@ -358,9 +422,12 @@ export default function App() {
       {activeView === 'starred' && <StarredView conversations={conversations} />}
       {activeView === 'media' && <MediaVaultView conversations={conversations} />}
       {activeView === 'notifications' && <NotificationsView />}
-      {activeView === 'profile' && <ProfileView user={user} isLive={isLive} />}
+      {activeView === 'profile' && (
+        <ProfileView user={user} isLive={isLive} onUpdateProfile={handleUpdateProfile} />
+      )}
       {activeView === 'settings' && (
         <SettingsView
+          user={user}
           theme={theme}
           onSetTheme={setTheme}
           accentId={accentId}
@@ -382,8 +449,11 @@ export default function App() {
           onSetDensity={setDensity}
           prefs={prefs}
           onUpdatePrefs={(patch) => setPrefs((p) => ({ ...p, ...patch }))}
+          blockedNames={blockedNames}
+          onUnblockName={(name) => setBlockedNames((prev) => prev.filter((n) => n !== name))}
           isLive={isLive}
           onOpenAuth={() => setAuthOpen(true)}
+          onOpenProfile={() => setActiveView('profile')}
         />
       )}
 

@@ -1,32 +1,69 @@
-import { useRef } from 'react'
-import { motion } from 'framer-motion'
-import { Sun, Moon, Upload, Palette, Sliders, Shield, Volume2, Server, Sparkles } from 'lucide-react'
+import { useState, useRef } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import {
+  ChevronRight,
+  ChevronLeft,
+  User,
+  Palette,
+  Image as ImageIcon,
+  Bell,
+  Shield,
+  Server,
+  Sun,
+  Moon,
+  Upload,
+} from 'lucide-react'
 import { ACCENT_THEMES, WALLPAPERS } from '../data/mockData'
+import PandaStatus from './PandaStatus'
 
-function Toggle({ checked, onChange, label, desc }) {
+function ToggleRow({ checked, onChange, label, desc }) {
   return (
-    <div className="flex items-center justify-between py-2.5">
-      <div>
-        <p className="text-sm font-semibold">{label}</p>
-        {desc && <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{desc}</p>}
+    <div className="flex items-center justify-between gap-4 border-b py-3.5 last:border-b-0" style={{ borderColor: 'var(--border-subtle)' }}>
+      <div className="min-w-0">
+        <p className="text-sm font-medium">{label}</p>
+        {desc && <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>{desc}</p>}
       </div>
       <button
         type="button"
         onClick={() => onChange(!checked)}
-        className="relative h-6 w-11 rounded-full transition-colors cursor-pointer"
+        className="relative h-6 w-11 shrink-0 rounded-full transition-colors cursor-pointer"
         style={{ background: checked ? 'var(--accent)' : 'var(--bg-surface-hover)' }}
+        aria-pressed={checked}
       >
         <motion.span
           animate={{ x: checked ? 22 : 2 }}
           transition={{ type: 'spring', stiffness: 500, damping: 32 }}
-          className="absolute top-1 left-0 h-4 w-4 rounded-full bg-[#09090b]"
+          className="absolute top-1 left-0 h-4 w-4 rounded-full bg-white shadow"
         />
       </button>
     </div>
   )
 }
 
+function MenuRow({ icon: Icon, title, subtitle, onClick }) {
+  return (
+    <button
+      onClick={onClick}
+      className="flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-white/5 border-b last:border-b-0 cursor-pointer"
+      style={{ borderColor: 'var(--border-subtle)' }}
+    >
+      <div
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+        style={{ background: 'var(--bg-surface)', color: 'var(--accent)' }}
+      >
+        <Icon className="h-5 w-5" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold">{title}</p>
+        <p className="truncate text-xs" style={{ color: 'var(--text-muted)' }}>{subtitle}</p>
+      </div>
+      <ChevronRight className="h-4 w-4 shrink-0 opacity-50" />
+    </button>
+  )
+}
+
 export default function SettingsView({
+  user,
   theme,
   onSetTheme,
   accentId,
@@ -45,9 +82,13 @@ export default function SettingsView({
   onSetDensity,
   prefs,
   onUpdatePrefs,
+  blockedNames,
+  onUnblockName,
   isLive,
   onOpenAuth,
+  onOpenProfile,
 }) {
+  const [page, setPage] = useState('menu')
   const fileRef = useRef(null)
   const activeWp = WALLPAPERS.find((w) => w.id === wallpaperId) || WALLPAPERS[0]
 
@@ -61,270 +102,301 @@ export default function SettingsView({
 
   return (
     <main className="flex-1 overflow-y-auto px-6 py-8">
-      <div className="mx-auto max-w-4xl space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-extrabold tracking-tight flex items-center gap-2">
-              <Sparkles className="h-6 w-6" style={{ color: 'var(--accent)' }} />
-              Customization Studio
-            </h1>
-            <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-              Make JAWAIS unmistakably yours — every tweak updates live.
-            </p>
-          </div>
-          <motion.button
-            whileHover={{ scale: 1.04 }}
-            whileTap={{ scale: 0.96 }}
-            onClick={onOpenAuth}
-            className="flex items-center gap-2 rounded-2xl border px-4 py-2 text-xs font-bold cursor-pointer"
-            style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-strong)' }}
-          >
-            <Server className="h-4 w-4" style={{ color: isLive ? '#34d399' : 'var(--accent)' }} />
-            {isLive ? 'Live Cluster Active (:8088)' : 'Connect Spring Boot Backend'}
-          </motion.button>
-        </header>
-
-        {/* Live Mini Preview */}
-        <section
-          className="relative overflow-hidden rounded-3xl border p-6 shadow-xl"
-          style={{ borderColor: 'var(--border-strong)' }}
-        >
-          <div
-            className={`absolute inset-0 ${customWallpaperUrl ? '' : activeWp.className}`}
-            style={{
-              ...(customWallpaperUrl
-                ? { backgroundImage: `url(${customWallpaperUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
-                : activeWp.style),
-              filter: `blur(${wallpaperBlur}px)`,
-              transform: wallpaperBlur > 0 ? 'scale(1.06)' : 'none',
-            }}
-          />
-          <div className="absolute inset-0" style={{ background: '#000', opacity: wallpaperDim / 100 }} />
-
-          <div className="relative z-10 space-y-2.5">
-            <span className="inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest backdrop-blur-xl" style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}>
-              Live Preview
-            </span>
-            <div className="flex justify-start">
-              <div
-                className={`max-w-xs border px-4 py-2.5 text-sm backdrop-blur-xl ${bubbleStyle === 'pill' ? 'rounded-[24px]' : bubbleStyle === 'minimal' ? 'rounded-xl' : 'rounded-2xl'}`}
-                style={{ background: 'var(--bubble-in)', borderColor: 'var(--bubble-in-border)' }}
-              >
-                Wait, this wallpaper + blur combo goes insane 🔥
-              </div>
-            </div>
-            <div className="flex justify-end">
-              <div
-                className={`max-w-xs px-4 py-2.5 text-sm font-semibold ${bubbleStyle === 'pill' ? 'rounded-[24px]' : bubbleStyle === 'minimal' ? 'rounded-xl' : 'rounded-2xl'}`}
-                style={
-                  bubbleStyle === 'minimal'
-                    ? { background: 'rgb(var(--accent-rgb) / 0.18)', border: '1px solid rgb(var(--accent-rgb) / 0.45)' }
-                    : { background: 'var(--accent)', color: 'var(--accent-ink)' }
-                }
-              >
-                60fps glass vibes & live across 2 backend nodes ⚡
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <div className="grid gap-6 md:grid-cols-2">
-          {/* Theme & Accent */}
-          <section className="rounded-3xl border p-5 space-y-5" style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}>
-            <h2 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider">
-              <Palette className="h-4 w-4" style={{ color: 'var(--accent)' }} />
-              Theme & Accent
-            </h2>
-
-            <div className="flex gap-2 rounded-2xl p-1" style={{ background: 'var(--bg-surface)' }}>
-              {[
-                { id: 'dark', label: 'Dark Mode', icon: Moon },
-                { id: 'light', label: 'Light Mode', icon: Sun },
-              ].map(({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
-                  onClick={() => onSetTheme(id)}
-                  className="relative flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold cursor-pointer"
-                  style={{ color: theme === id ? 'var(--accent-ink)' : 'var(--text-secondary)' }}
-                >
-                  {theme === id && (
-                    <motion.div
-                      layoutId="settings-theme-pill"
-                      className="absolute inset-0 rounded-xl"
-                      style={{ background: 'var(--accent)' }}
-                    />
-                  )}
-                  <Icon className="relative z-10 h-4 w-4" />
-                  <span className="relative z-10">{label}</span>
-                </button>
-              ))}
-            </div>
-
-            <div>
-              <p className="mb-2 text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Accent Color</p>
-              <div className="flex flex-wrap gap-2.5">
-                {ACCENT_THEMES.map((a) => (
-                  <motion.button
-                    key={a.id}
-                    whileHover={{ scale: 1.12 }}
-                    whileTap={{ scale: 0.92 }}
-                    onClick={() => onSetAccent(a.id)}
-                    title={a.name}
-                    className="flex h-10 w-10 items-center justify-center rounded-2xl border-2 cursor-pointer"
-                    style={{
-                      background: a.hex,
-                      borderColor: accentId === a.id ? '#fff' : 'transparent',
-                    }}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              <div>
-                <p className="mb-2 text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Bubble Style</p>
-                <div className="flex gap-2">
-                  {['glass', 'pill', 'minimal'].map((s) => (
-                    <button
-                      key={s}
-                      onClick={() => onSetBubbleStyle(s)}
-                      className="flex-1 rounded-xl border py-2 text-xs font-bold capitalize cursor-pointer"
-                      style={{
-                        background: bubbleStyle === s ? 'rgb(var(--accent-rgb) / 0.16)' : 'var(--bg-surface)',
-                        borderColor: bubbleStyle === s ? 'var(--accent)' : 'var(--border-subtle)',
-                      }}
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <p className="mb-2 text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Density</p>
-                <div className="flex gap-2">
-                  {['compact', 'cozy', 'airy'].map((d) => (
-                    <button
-                      key={d}
-                      onClick={() => onSetDensity(d)}
-                      className="flex-1 rounded-xl border py-2 text-xs font-bold capitalize cursor-pointer"
-                      style={{
-                        background: density === d ? 'rgb(var(--accent-rgb) / 0.16)' : 'var(--bg-surface)',
-                        borderColor: density === d ? 'var(--accent)' : 'var(--border-subtle)',
-                      }}
-                    >
-                      {d}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* Wallpaper Studio */}
-          <section className="rounded-3xl border p-5 space-y-4" style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}>
-            <h2 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider">
-              <Sliders className="h-4 w-4" style={{ color: 'var(--accent)' }} />
-              Chat Wallpapers
-            </h2>
-
-            <div className="grid grid-cols-3 gap-2.5">
-              {WALLPAPERS.map((wp) => (
-                <button
-                  key={wp.id}
-                  onClick={() => onSetWallpaper(wp.id)}
-                  className={`relative h-16 overflow-hidden rounded-2xl border-2 transition-transform hover:scale-[1.03] cursor-pointer ${wp.className}`}
-                  style={{
-                    ...wp.style,
-                    borderColor: !customWallpaperUrl && wallpaperId === wp.id ? 'var(--accent)' : 'var(--border-subtle)',
-                  }}
-                >
-                  <span className="absolute bottom-1 left-2 text-[10px] font-bold drop-shadow">{wp.name}</span>
-                </button>
-              ))}
-            </div>
-
-            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleUpload} />
-            <button
-              onClick={() => fileRef.current?.click()}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed py-2.5 text-xs font-bold hover:border-[var(--accent)] cursor-pointer"
-              style={{ borderColor: 'var(--border-strong)', background: 'var(--bg-surface)' }}
+      <div className="mx-auto max-w-2xl">
+        <AnimatePresence mode="wait">
+          {page === 'menu' ? (
+            <motion.div
+              key="menu"
+              initial={{ opacity: 0, x: -12 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -12 }}
+              transition={{ duration: 0.18 }}
             >
-              <Upload className="h-4 w-4" />
-              Upload Custom Wallpaper
-            </button>
+              <h1 className="text-2xl font-bold tracking-tight mb-5">Settings</h1>
 
-            <div className="space-y-3 pt-1">
-              <div>
-                <div className="mb-1 flex justify-between text-xs font-semibold">
-                  <span>Blur</span>
-                  <span className="font-mono opacity-70">{wallpaperBlur}px</span>
+              {/* Profile summary card */}
+              <button
+                onClick={onOpenProfile}
+                className="mb-5 flex w-full items-center gap-4 rounded-2xl border p-4 text-left hover:bg-white/5 cursor-pointer"
+                style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}
+              >
+                <div
+                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-lg font-bold overflow-hidden"
+                  style={{ background: 'var(--accent)', color: '#fff' }}
+                >
+                  {user.photoUrl ? (
+                    <img src={user.photoUrl} alt={user.displayName} className="h-full w-full object-cover" />
+                  ) : (
+                    user.avatar
+                  )}
                 </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={24}
-                  value={wallpaperBlur}
-                  onChange={(e) => onSetBlur(Number(e.target.value))}
-                  className="jawais-slider w-full"
+                <div className="min-w-0 flex-1">
+                  <p className="text-base font-semibold truncate">{user.displayName}</p>
+                  <p className="text-xs truncate" style={{ color: 'var(--text-secondary)' }}>{user.bio || 'Edit name, photo & bio'}</p>
+                </div>
+                <ChevronRight className="h-4 w-4 opacity-50" />
+              </button>
+
+              {/* Quick Toggles */}
+              <div className="mb-5 rounded-2xl border px-5 py-1" style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}>
+                <ToggleRow
+                  checked={theme === 'dark'}
+                  onChange={(on) => onSetTheme(on ? 'dark' : 'light')}
+                  label="Dark mode"
+                  desc="Switch between calm dark and light themes"
+                />
+                <ToggleRow
+                  checked={prefs.sounds}
+                  onChange={(v) => onUpdatePrefs({ sounds: v })}
+                  label="Message sounds"
+                />
+                <ToggleRow
+                  checked={prefs.readReceipts}
+                  onChange={(v) => onUpdatePrefs({ readReceipts: v })}
+                  label="Panda read status"
+                  desc="Show sleeping / awake panda instead of ticks"
                 />
               </div>
-              <div>
-                <div className="mb-1 flex justify-between text-xs font-semibold">
-                  <span>Dim Overlay</span>
-                  <span className="font-mono opacity-70">{wallpaperDim}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={65}
-                  value={wallpaperDim}
-                  onChange={(e) => onSetDim(Number(e.target.value))}
-                  className="jawais-slider w-full"
-                />
+
+              {/* Dedicated Sub-Pages */}
+              <div className="overflow-hidden rounded-2xl border" style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}>
+                <MenuRow icon={User} title="Account & Profile" subtitle="Name, profile photo, bio & workspace role" onClick={onOpenProfile} />
+                <MenuRow icon={Palette} title="Appearance" subtitle="Theme, accent color, bubble shape & spacing" onClick={() => setPage('appearance')} />
+                <MenuRow icon={ImageIcon} title="Chat Wallpaper" subtitle="Live preview, custom photo, blur & dim" onClick={() => setPage('wallpaper')} />
+                <MenuRow icon={Bell} title="Notifications" subtitle="Sounds, alerts & message previews" onClick={() => setPage('notifications')} />
+                <MenuRow icon={Shield} title="Privacy & Blocked Users" subtitle={`Read status, typing indicator & ${blockedNames.length} blocked`} onClick={() => setPage('privacy')} />
+                <MenuRow icon={Server} title="Backend Connection" subtitle={isLive ? 'Connected to live cluster (:8088)' : 'Demo mode • Sign in to connect'} onClick={onOpenAuth} />
               </div>
-            </div>
-          </section>
+            </motion.div>
+          ) : (
+            <motion.div
+              key={page}
+              initial={{ opacity: 0, x: 16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 16 }}
+              transition={{ duration: 0.18 }}
+            >
+              <button
+                onClick={() => setPage('menu')}
+                className="mb-4 flex items-center gap-1.5 text-sm font-semibold hover:opacity-100 opacity-80 cursor-pointer"
+                style={{ color: 'var(--accent)' }}
+              >
+                <ChevronLeft className="h-4 w-4" />
+                Back to Settings
+              </button>
 
-          {/* Sound & Notifications */}
-          <section className="rounded-3xl border p-5" style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}>
-            <h2 className="mb-2 flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider">
-              <Volume2 className="h-4 w-4" style={{ color: 'var(--accent)' }} />
-              Sound & Notifications
-            </h2>
-            <Toggle
-              checked={prefs.sounds}
-              onChange={(v) => onUpdatePrefs({ sounds: v })}
-              label="Message sound effects"
-              desc="Subtle tactile chime on send & receive"
-            />
-            <Toggle
-              checked={prefs.desktopAlerts}
-              onChange={(v) => onUpdatePrefs({ desktopAlerts: v })}
-              label="Desktop notifications"
-              desc="Show previews when tab is in background"
-            />
-          </section>
+              {page === 'appearance' && (
+                <div className="space-y-5">
+                  <h2 className="text-xl font-bold">Appearance</h2>
+                  <div className="rounded-2xl border p-5 space-y-5" style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}>
+                    <div className="flex gap-2">
+                      {[
+                        { id: 'dark', label: 'Dark', icon: Moon },
+                        { id: 'light', label: 'Light', icon: Sun },
+                      ].map(({ id, label, icon: Icon }) => (
+                        <button
+                          key={id}
+                          onClick={() => onSetTheme(id)}
+                          className="flex flex-1 items-center justify-center gap-2 rounded-xl border py-2.5 text-sm font-medium cursor-pointer"
+                          style={{
+                            background: theme === id ? 'rgb(var(--accent-rgb) / 0.14)' : 'var(--bg-surface)',
+                            borderColor: theme === id ? 'var(--accent)' : 'var(--border-subtle)',
+                            color: theme === id ? 'var(--accent)' : 'var(--text-primary)',
+                          }}
+                        >
+                          <Icon className="h-4 w-4" />
+                          {label}
+                        </button>
+                      ))}
+                    </div>
 
-          {/* Privacy */}
-          <section className="rounded-3xl border p-5" style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}>
-            <h2 className="mb-2 flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider">
-              <Shield className="h-4 w-4" style={{ color: 'var(--accent)' }} />
-              Privacy Preferences
-            </h2>
-            <Toggle
-              checked={prefs.readReceipts}
-              onChange={(v) => onUpdatePrefs({ readReceipts: v })}
-              label="Read receipts"
-              desc="Show double-tick read status"
-            />
-            <Toggle
-              checked={prefs.typingIndicator}
-              onChange={(v) => onUpdatePrefs({ typingIndicator: v })}
-              label="Typing indicator"
-              desc="Broadcast animated typing waves live"
-            />
-          </section>
-        </div>
+                    <div>
+                      <p className="mb-2.5 text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Accent color (minimal palette)</p>
+                      <div className="flex gap-3">
+                        {ACCENT_THEMES.map((a) => (
+                          <button
+                            key={a.id}
+                            onClick={() => onSetAccent(a.id)}
+                            title={a.name}
+                            className="h-9 w-9 rounded-full border-2 transition-transform hover:scale-110 cursor-pointer"
+                            style={{ background: a.hex, borderColor: accentId === a.id ? 'var(--text-primary)' : 'transparent' }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <p className="mb-2 text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Bubble shape</p>
+                      <div className="flex gap-2">
+                        {['glass', 'pill', 'minimal'].map((s) => (
+                          <button
+                            key={s}
+                            onClick={() => onSetBubbleStyle(s)}
+                            className="flex-1 rounded-xl border py-2 text-xs font-semibold capitalize cursor-pointer"
+                            style={{
+                              background: bubbleStyle === s ? 'rgb(var(--accent-rgb) / 0.14)' : 'var(--bg-surface)',
+                              borderColor: bubbleStyle === s ? 'var(--accent)' : 'var(--border-subtle)',
+                            }}
+                          >
+                            {s}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <p className="mb-2 text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Spacing</p>
+                      <div className="flex gap-2">
+                        {['compact', 'cozy', 'airy'].map((d) => (
+                          <button
+                            key={d}
+                            onClick={() => onSetDensity(d)}
+                            className="flex-1 rounded-xl border py-2 text-xs font-semibold capitalize cursor-pointer"
+                            style={{
+                              background: density === d ? 'rgb(var(--accent-rgb) / 0.14)' : 'var(--bg-surface)',
+                              borderColor: density === d ? 'var(--accent)' : 'var(--border-subtle)',
+                            }}
+                          >
+                            {d}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Panda status legend */}
+                    <div className="rounded-xl p-3.5" style={{ background: 'var(--bg-surface)' }}>
+                      <p className="text-xs font-semibold mb-2.5" style={{ color: 'var(--text-secondary)' }}>Panda read status guide</p>
+                      <div className="flex flex-wrap gap-5 text-xs">
+                        <span className="flex items-center gap-1.5"><PandaStatus status="sent" size={22} /> Sent (sleeping)</span>
+                        <span className="flex items-center gap-1.5"><PandaStatus status="delivered" size={22} /> Delivered (waking up)</span>
+                        <span className="flex items-center gap-1.5"><PandaStatus status="read" size={22} /> Read (awake & happy)</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {page === 'wallpaper' && (
+                <div className="space-y-5">
+                  <h2 className="text-xl font-bold">Chat Wallpaper</h2>
+                  {/* Live preview */}
+                  <div className="relative overflow-hidden rounded-2xl border p-5" style={{ borderColor: 'var(--border-strong)' }}>
+                    <div
+                      className={`absolute inset-0 ${customWallpaperUrl ? '' : activeWp.className}`}
+                      style={{
+                        ...(customWallpaperUrl
+                          ? { backgroundImage: `url(${customWallpaperUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
+                          : activeWp.style),
+                        filter: `blur(${wallpaperBlur}px)`,
+                        transform: wallpaperBlur > 0 ? 'scale(1.06)' : 'none',
+                      }}
+                    />
+                    <div className="absolute inset-0" style={{ background: '#000', opacity: wallpaperDim / 100 }} />
+                    <div className="relative z-10 space-y-2">
+                      <div className="inline-block rounded-xl px-3.5 py-2 text-xs border" style={{ background: 'var(--bubble-in)', borderColor: 'var(--bubble-in-border)' }}>
+                        Preview looks calm & clean!
+                      </div>
+                      <div className="flex justify-end">
+                        <div className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs" style={{ background: 'var(--bubble-out)', color: 'var(--bubble-out-ink)' }}>
+                          Easy on the eyes <PandaStatus status="read" size={18} />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border p-5 space-y-4" style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}>
+                    <div className="grid grid-cols-3 gap-2.5">
+                      {WALLPAPERS.map((wp) => (
+                        <button
+                          key={wp.id}
+                          onClick={() => onSetWallpaper(wp.id)}
+                          className={`relative h-14 rounded-xl border-2 cursor-pointer ${wp.className}`}
+                          style={{
+                            ...wp.style,
+                            borderColor: !customWallpaperUrl && wallpaperId === wp.id ? 'var(--accent)' : 'var(--border-subtle)',
+                          }}
+                        >
+                          <span className="absolute bottom-1 left-2 text-[10px] font-medium">{wp.name}</span>
+                        </button>
+                      ))}
+                    </div>
+
+                    <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleUpload} />
+                    <button
+                      onClick={() => fileRef.current?.click()}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed py-2.5 text-xs font-semibold hover:border-[var(--accent)] cursor-pointer"
+                      style={{ borderColor: 'var(--border-strong)', background: 'var(--bg-surface)' }}
+                    >
+                      <Upload className="h-4 w-4" />
+                      Upload custom wallpaper
+                    </button>
+
+                    <div className="space-y-3">
+                      <div>
+                        <div className="mb-1 flex justify-between text-xs font-medium">
+                          <span>Blur</span>
+                          <span className="font-mono opacity-70">{wallpaperBlur}px</span>
+                        </div>
+                        <input type="range" min={0} max={24} value={wallpaperBlur} onChange={(e) => onSetBlur(Number(e.target.value))} className="jawais-slider w-full" />
+                      </div>
+                      <div>
+                        <div className="mb-1 flex justify-between text-xs font-medium">
+                          <span>Dim overlay</span>
+                          <span className="font-mono opacity-70">{wallpaperDim}%</span>
+                        </div>
+                        <input type="range" min={0} max={65} value={wallpaperDim} onChange={(e) => onSetDim(Number(e.target.value))} className="jawais-slider w-full" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {page === 'notifications' && (
+                <div className="space-y-4">
+                  <h2 className="text-xl font-bold">Notifications</h2>
+                  <div className="rounded-2xl border px-5 py-1" style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}>
+                    <ToggleRow checked={prefs.sounds} onChange={(v) => onUpdatePrefs({ sounds: v })} label="Message sounds" desc="Play a quiet chime when receiving messages" />
+                    <ToggleRow checked={prefs.desktopAlerts} onChange={(v) => onUpdatePrefs({ desktopAlerts: v })} label="Desktop notifications" desc="Show banner alerts when browser tab is unfocused" />
+                    <ToggleRow checked={prefs.showPreview} onChange={(v) => onUpdatePrefs({ showPreview: v })} label="Show message preview" desc="Display message text inside notifications" />
+                  </div>
+                </div>
+              )}
+
+              {page === 'privacy' && (
+                <div className="space-y-4">
+                  <h2 className="text-xl font-bold">Privacy & Blocked Users</h2>
+                  <div className="rounded-2xl border px-5 py-1" style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}>
+                    <ToggleRow checked={prefs.readReceipts} onChange={(v) => onUpdatePrefs({ readReceipts: v })} label="Read receipts (Panda status)" desc="If off, you won’t send or see read expressions" />
+                    <ToggleRow checked={prefs.typingIndicator} onChange={(v) => onUpdatePrefs({ typingIndicator: v })} label="Typing indicator" desc="Let others know while you are typing" />
+                    <ToggleRow checked={prefs.showOnline} onChange={(v) => onUpdatePrefs({ showOnline: v })} label="Online visibility" desc="Show glowing green status when active" />
+                  </div>
+
+                  <div className="rounded-2xl border p-5" style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}>
+                    <h3 className="text-sm font-semibold mb-3">Blocked Users ({blockedNames.length})</h3>
+                    {blockedNames.length === 0 ? (
+                      <p className="text-xs" style={{ color: 'var(--text-muted)' }}>No blocked users.</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {blockedNames.map((name) => (
+                          <div key={name} className="flex items-center justify-between rounded-xl px-3 py-2" style={{ background: 'var(--bg-surface)' }}>
+                            <span className="text-sm font-medium">{name}</span>
+                            <button
+                              onClick={() => onUnblockName(name)}
+                              className="text-xs font-semibold cursor-pointer"
+                              style={{ color: 'var(--accent)' }}
+                            >
+                              Unblock
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </main>
   )

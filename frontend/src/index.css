@@ -5,38 +5,46 @@
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
+/* Calm, minimal WhatsApp-inspired Dark Mode (default) */
 :root {
-  --accent: #a3e635;
-  --accent-rgb: 163 230 53;
-  --accent-ink: #0a0c0e;
+  --accent: #00a884;
+  --accent-rgb: 0 168 132;
+  --accent-ink: #ffffff;
 
-  --bg-app: #09090b;
-  --bg-rail: rgba(14, 14, 18, 0.88);
-  --bg-pane: rgba(17, 17, 22, 0.82);
-  --bg-surface: rgba(255, 255, 255, 0.045);
-  --bg-surface-hover: rgba(255, 255, 255, 0.08);
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.14);
-  --text-primary: #f4f4f5;
-  --text-secondary: #a1a1aa;
-  --text-muted: #71717a;
-  --bubble-in: rgba(26, 26, 33, 0.86);
-  --bubble-in-border: rgba(255, 255, 255, 0.08);
+  --bg-app: #0b141a;
+  --bg-chat: #0b141a;
+  --bg-rail: #111b21;
+  --bg-pane: #111b21;
+  --bg-surface: rgba(255, 255, 255, 0.05);
+  --bg-surface-hover: rgba(255, 255, 255, 0.09);
+  --border-subtle: rgba(134, 150, 160, 0.16);
+  --border-strong: rgba(134, 150, 160, 0.28);
+  --text-primary: #e9edef;
+  --text-secondary: #aebac1;
+  --text-muted: #8696a0;
+  --bubble-in: #202c33;
+  --bubble-in-border: rgba(255, 255, 255, 0.05);
+  --bubble-out: #005c4b;
+  --bubble-out-ink: #e9edef;
 }
 
+/* Calm, minimal WhatsApp-inspired Light Mode */
 html.light {
-  --bg-app: #f6f5f2;
-  --bg-rail: rgba(255, 255, 255, 0.9);
-  --bg-pane: rgba(252, 251, 249, 0.86);
-  --bg-surface: rgba(15, 23, 42, 0.045);
-  --bg-surface-hover: rgba(15, 23, 42, 0.08);
-  --border-subtle: rgba(15, 23, 42, 0.08);
-  --border-strong: rgba(15, 23, 42, 0.14);
-  --text-primary: #111827;
-  --text-secondary: #4b5563;
-  --text-muted: #6b7280;
-  --bubble-in: rgba(255, 255, 255, 0.92);
-  --bubble-in-border: rgba(15, 23, 42, 0.09);
+  --bg-app: #f0f2f5;
+  --bg-chat: #efeae2;
+  --bg-rail: #f0f2f5;
+  --bg-pane: #ffffff;
+  --bg-surface: rgba(17, 27, 33, 0.05);
+  --bg-surface-hover: rgba(17, 27, 33, 0.09);
+  --border-subtle: rgba(17, 27, 33, 0.1);
+  --border-strong: rgba(17, 27, 33, 0.18);
+  --text-primary: #111b21;
+  --text-secondary: #54656f;
+  --text-muted: #667781;
+  --bubble-in: #ffffff;
+  --bubble-in-border: rgba(17, 27, 33, 0.07);
+  --bubble-out: #d9fdd3;
+  --bubble-out-ink: #111b21;
 }
 
 * {
@@ -56,60 +64,34 @@ body,
   -webkit-font-smoothing: antialiased;
 }
 
+/* Subtle elevation instead of loud neon glow */
 .accent-glow {
-  box-shadow: 0 0 24px rgb(var(--accent-rgb) / 0.35), 0 8px 20px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 2px 10px rgb(var(--accent-rgb) / 0.22);
 }
 
 .online-pulse {
-  box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7);
-  animation: pulse-ring 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+  box-shadow: 0 0 0 0 rgba(0, 168, 132, 0.55);
+  animation: pulse-ring 2.4s ease-out infinite;
 }
 
 @keyframes pulse-ring {
-  0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.65); }
-  70% { box-shadow: 0 0 0 6px rgba(52, 211, 153, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
-}
-
-@keyframes mesh-shift {
-  0%, 100% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-}
-
-.wallpaper-animated {
-  background-size: 200% 200%;
-  animation: mesh-shift 16s ease infinite;
+  0% { box-shadow: 0 0 0 0 rgba(0, 168, 132, 0.5); }
+  70% { box-shadow: 0 0 0 5px rgba(0, 168, 132, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(0, 168, 132, 0); }
 }
 
 .wallpaper-dots {
-  background-image: radial-gradient(rgba(161, 161, 170, 0.22) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(134, 150, 160, 0.18) 1px, transparent 1px);
   background-size: 22px 22px;
 }
 
 .wallpaper-grid {
   background-image:
-    linear-gradient(rgba(161, 161, 170, 0.1) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(161, 161, 170, 0.1) 1px, transparent 1px);
+    linear-gradient(rgba(134, 150, 160, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(134, 150, 160, 0.08) 1px, transparent 1px);
   background-size: 28px 28px;
 }
 
-.shimmer {
-  background: linear-gradient(
-    90deg,
-    var(--bg-surface) 25%,
-    var(--bg-surface-hover) 50%,
-    var(--bg-surface) 75%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 1.4s infinite linear;
-}
-
-@keyframes shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
-
-/* Custom thin scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -118,18 +100,17 @@ body,
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(161, 161, 170, 0.25);
+  background: rgba(134, 150, 160, 0.28);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(161, 161, 170, 0.45);
+  background: rgba(134, 150, 160, 0.45);
 }
 
-/* Custom range slider */
 input[type="range"].jawais-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 6px;
+  height: 5px;
   border-radius: 999px;
   background: var(--bg-surface-hover);
   outline: none;
@@ -137,11 +118,10 @@ input[type="range"].jawais-slider {
 input[type="range"].jawais-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   border-radius: 50%;
   background: var(--accent);
   cursor: pointer;
-  box-shadow: 0 0 12px rgb(var(--accent-rgb) / 0.6);
-  border: 2px solid #09090b;
+  border: 2px solid var(--bg-pane);
 }

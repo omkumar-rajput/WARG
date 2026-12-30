@@ -1,5 +1,6 @@
 import { motion, AnimatePresence } from 'framer-motion'
-import { Search, Plus, Pin, CheckCheck, Hash, Sparkles } from 'lucide-react'
+import { Search, Plus, Pin, Hash, Sparkles } from 'lucide-react'
+import PandaStatus from './PandaStatus'
 
 const TABS = [
   { id: 'all', label: 'All' },
@@ -187,14 +188,13 @@ export default function ConversationList({
                           </span>
                         ) : (
                           <span className="flex items-center gap-1 truncate">
-                            {last?.senderId === 'me' && (
-                              <CheckCheck
-                                className="h-3.5 w-3.5 shrink-0"
-                                style={{ color: last.status === 'read' ? 'var(--accent)' : 'var(--text-muted)' }}
-                              />
+                            {last?.senderId === 'me' && !last?.deletedForEveryone && (
+                              <PandaStatus status={last.status} size={17} />
                             )}
                             <span className="truncate">
-                              {last?.kind === 'voice'
+                              {last?.deletedForEveryone
+                                ? '🚫 This message was deleted'
+                                : last?.kind === 'voice'
                                 ? `🎤 Voice note (${last.duration})`
                                 : last?.kind === 'image'
                                   ? `🖼️ ${last.imageTitle}`

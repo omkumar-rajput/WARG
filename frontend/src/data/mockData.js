@@ -1,62 +1,62 @@
 export const ACCENT_THEMES = [
-  { id: 'lime', name: 'Acid Lime', hex: '#a3e635', rgb: '163 230 53', ink: '#0a0c0e' },
-  { id: 'coral', name: 'Cyber Coral', hex: '#fb7185', rgb: '251 113 133', ink: '#0f0709' },
-  { id: 'violet', name: 'Ultraviolet', hex: '#a78bfa', rgb: '167 139 250', ink: '#0d0916' },
-  { id: 'cyan', name: 'Glacier Cyan', hex: '#22d3ee', rgb: '34 211 238', ink: '#061215' },
-  { id: 'amber', name: 'Solar Amber', hex: '#fbbf24', rgb: '251 191 36', ink: '#140f04' },
+  { id: 'sage', name: 'WhatsApp Teal', hex: '#00a884', rgb: '0 168 132', ink: '#ffffff' },
+  { id: 'slate', name: 'Calm Blue', hex: '#5386c7', rgb: '83 134 199', ink: '#ffffff' },
+  { id: 'lavender', name: 'Muted Iris', hex: '#7c6fa8', rgb: '124 111 168', ink: '#ffffff' },
+  { id: 'stone', name: 'Warm Sand', hex: '#9b8c72', rgb: '155 140 114', ink: '#ffffff' },
+  { id: 'rose', name: 'Dusty Rose', hex: '#b86f7c', rgb: '184 111 124', ink: '#ffffff' },
 ]
 
 export const WALLPAPERS = [
   {
-    id: 'obsidian-mesh',
-    name: 'Aurora Mesh',
-    kind: 'mesh',
-    className: 'wallpaper-animated',
-    style: {
-      background:
-        'radial-gradient(at 18% 20%, rgba(163,230,53,0.16) 0px, transparent 48%), radial-gradient(at 82% 28%, rgba(34,211,238,0.14) 0px, transparent 46%), radial-gradient(at 50% 85%, rgba(167,139,250,0.16) 0px, transparent 52%), var(--bg-app)',
-    },
+    id: 'pure',
+    name: 'Classic Matte',
+    kind: 'solid',
+    className: '',
+    style: { background: 'var(--bg-chat)' },
   },
   {
-    id: 'sunset-pulse',
-    name: 'Tokyo Sunset',
+    id: 'dots',
+    name: 'Soft Dots',
+    kind: 'pattern',
+    className: 'wallpaper-dots',
+    style: { backgroundColor: 'var(--bg-chat)' },
+  },
+  {
+    id: 'grid',
+    name: 'Fine Grid',
+    kind: 'pattern',
+    className: 'wallpaper-grid',
+    style: { backgroundColor: 'var(--bg-chat)' },
+  },
+  {
+    id: 'obsidian-mesh',
+    name: 'Calm Mist',
     kind: 'mesh',
-    className: 'wallpaper-animated',
+    className: '',
     style: {
       background:
-        'radial-gradient(at 15% 15%, rgba(251,113,133,0.22) 0px, transparent 45%), radial-gradient(at 85% 20%, rgba(251,191,36,0.18) 0px, transparent 48%), radial-gradient(at 50% 90%, rgba(167,139,250,0.2) 0px, transparent 52%), var(--bg-app)',
+        'radial-gradient(at 20% 20%, rgba(0,168,132,0.08) 0px, transparent 50%), radial-gradient(at 80% 80%, rgba(83,134,199,0.08) 0px, transparent 50%), var(--bg-chat)',
     },
   },
   {
     id: 'deep-ocean',
-    name: 'Midnight Tidal',
+    name: 'Quiet Slate',
     kind: 'mesh',
-    className: 'wallpaper-animated',
+    className: '',
     style: {
       background:
-        'radial-gradient(at 20% 80%, rgba(34,211,238,0.2) 0px, transparent 48%), radial-gradient(at 80% 15%, rgba(56,189,248,0.16) 0px, transparent 45%), radial-gradient(at 60% 60%, rgba(99,102,241,0.16) 0px, transparent 50%), var(--bg-app)',
+        'radial-gradient(at 15% 85%, rgba(100,116,139,0.12) 0px, transparent 52%), radial-gradient(at 85% 15%, rgba(56,112,140,0.1) 0px, transparent 50%), var(--bg-chat)',
     },
   },
   {
-    id: 'dots',
-    name: 'Dot Matrix',
-    kind: 'pattern',
-    className: 'wallpaper-dots',
-    style: { backgroundColor: 'var(--bg-app)' },
-  },
-  {
-    id: 'grid',
-    name: 'Blueprint Grid',
-    kind: 'pattern',
-    className: 'wallpaper-grid',
-    style: { backgroundColor: 'var(--bg-app)' },
-  },
-  {
-    id: 'pure',
-    name: 'Pure Matte',
-    kind: 'solid',
+    id: 'warm-dusk',
+    name: 'Warm Dusk',
+    kind: 'mesh',
     className: '',
-    style: { background: 'var(--bg-app)' },
+    style: {
+      background:
+        'radial-gradient(at 20% 25%, rgba(155,140,114,0.12) 0px, transparent 50%), radial-gradient(at 80% 75%, rgba(184,111,124,0.08) 0px, transparent 50%), var(--bg-chat)',
+    },
   },
 ]
 

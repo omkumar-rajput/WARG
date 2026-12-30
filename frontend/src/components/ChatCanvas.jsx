@@ -10,19 +10,20 @@ import {
   Info,
   Reply,
   Star,
-  Check,
-  CheckCheck,
+  Trash2,
   X,
   Phone,
   Video,
   Sparkles,
   Image as ImageIcon,
   Hash,
+  Ban,
 } from 'lucide-react'
 import { QUICK_EMOJIS } from '../data/mockData'
 import EmojiGifPicker from './EmojiGifPicker'
+import PandaStatus from './PandaStatus'
 
-function VoiceCard({ duration, accent }) {
+function VoiceCard({ duration }) {
   const [playing, setPlaying] = useState(false)
   const bars = [35, 65, 90, 48, 82, 55, 100, 60, 40, 75, 92, 50, 68, 42, 85, 58, 36, 70]
 
@@ -37,35 +38,25 @@ function VoiceCard({ duration, accent }) {
       <motion.button
         whileTap={{ scale: 0.9 }}
         onClick={() => setPlaying((p) => !p)}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full cursor-pointer"
-        style={{ background: accent ? 'var(--accent)' : 'rgba(255,255,255,0.14)', color: accent ? 'var(--accent-ink)' : 'var(--text-primary)' }}
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full cursor-pointer"
+        style={{ background: 'var(--accent)', color: '#fff' }}
       >
-        {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 ml-0.5" />}
+        {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 ml-0.5" />}
       </motion.button>
-      <div className="flex h-7 items-center gap-[3px]">
+      <div className="flex h-6 items-center gap-[3px]">
         {bars.map((h, i) => (
           <motion.span
             key={i}
             animate={playing ? { scaleY: [0.4, 1.15, 0.55] } : { scaleY: 1 }}
             transition={{ repeat: playing ? Infinity : 0, duration: 0.7, delay: i * 0.04 }}
-            className="w-[3px] origin-center rounded-full"
-            style={{
-              height: `${h}%`,
-              background: accent ? 'var(--accent)' : 'currentColor',
-              opacity: playing ? 1 : 0.65,
-            }}
+            className="w-[2.5px] origin-center rounded-full"
+            style={{ height: `${h}%`, background: 'var(--accent)', opacity: playing ? 1 : 0.7 }}
           />
         ))}
       </div>
       <span className="font-mono text-[11px] opacity-75">{duration}</span>
     </div>
   )
-}
-
-function StatusTick({ status }) {
-  if (status === 'sent') return <Check className="h-3.5 w-3.5 opacity-60" />
-  if (status === 'delivered') return <CheckCheck className="h-3.5 w-3.5 opacity-70" />
-  return <CheckCheck className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
 }
 
 export default function ChatCanvas({
@@ -78,12 +69,15 @@ export default function ChatCanvas({
   density,
   showTyping,
   showReadReceipts,
+  isBlocked,
+  onUnblock,
   onSendMessage,
   onSendGif,
   onSendVoice,
   onSendImage,
   onToggleReaction,
   onToggleStar,
+  onDeleteMessage,
   onToggleInfo,
   infoOpen,
   onOpenWallpaperSettings,
@@ -92,6 +86,7 @@ export default function ChatCanvas({
   const [replyTo, setReplyTo] = useState(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [hoveredMsg, setHoveredMsg] = useState(null)
+  const [deleteTarget, setDeleteTarget] = useState(null)
   const fileRef = useRef(null)
   const endRef = useRef(null)
 
@@ -103,20 +98,20 @@ export default function ChatCanvas({
     return (
       <main className="flex flex-1 items-center justify-center">
         <div className="text-center">
-          <Sparkles className="mx-auto h-10 w-10 mb-3" style={{ color: 'var(--accent)' }} />
-          <p className="text-lg font-bold">Select a conversation</p>
+          <Sparkles className="mx-auto h-9 w-9 mb-3 opacity-60" style={{ color: 'var(--accent)' }} />
+          <p className="text-base font-semibold">Select a chat to start messaging</p>
         </div>
       </main>
     )
   }
 
-  const densityGap = density === 'compact' ? 'space-y-1.5' : density === 'airy' ? 'space-y-5' : 'space-y-3'
-  const bubblePad = density === 'compact' ? 'px-3 py-1.5 text-[13px]' : density === 'airy' ? 'px-4.5 py-3 text-[15px]' : 'px-4 py-2.5 text-sm'
-  const bubbleRadius = bubbleStyle === 'pill' ? 'rounded-[24px]' : bubbleStyle === 'minimal' ? 'rounded-xl' : 'rounded-2xl'
+  const densityGap = density === 'compact' ? 'space-y-1.5' : density === 'airy' ? 'space-y-4.5' : 'space-y-2.5'
+  const bubblePad = density === 'compact' ? 'px-3 py-1.5 text-[13px]' : density === 'airy' ? 'px-4 py-3 text-[15px]' : 'px-3.5 py-2 text-sm'
+  const bubbleRadius = bubbleStyle === 'pill' ? 'rounded-[22px]' : bubbleStyle === 'minimal' ? 'rounded-lg' : 'rounded-xl'
 
   function handleSend(e) {
     e?.preventDefault()
-    if (!draft.trim()) return
+    if (!draft.trim() || isBlocked) return
     onSendMessage(draft.trim(), replyTo)
     setDraft('')
     setReplyTo(null)
@@ -125,7 +120,7 @@ export default function ChatCanvas({
 
   function handleFileChange(e) {
     const file = e.target.files?.[0]
-    if (!file) return
+    if (!file || isBlocked) return
     const reader = new FileReader()
     reader.onload = () => onSendImage(file.name, reader.result)
     reader.readAsDataURL(file)
@@ -133,18 +128,14 @@ export default function ChatCanvas({
   }
 
   const bgStyle = customWallpaperUrl
-    ? {
-        backgroundImage: `url(${customWallpaperUrl})`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-      }
+    ? { backgroundImage: `url(${customWallpaperUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
     : wallpaper.style
 
   return (
     <main className="relative flex h-full flex-1 flex-col overflow-hidden">
-      {/* Live Customizable Wallpaper Layer */}
+      {/* Wallpaper */}
       <div
-        className={`pointer-events-none absolute inset-0 transition-all duration-500 ${customWallpaperUrl ? '' : wallpaper.className}`}
+        className={`pointer-events-none absolute inset-0 transition-all duration-300 ${customWallpaperUrl ? '' : wallpaper.className}`}
         style={{
           ...bgStyle,
           filter: `blur(${wallpaperBlur}px)`,
@@ -156,84 +147,77 @@ export default function ChatCanvas({
         style={{ background: '#000', opacity: wallpaperDim / 100 }}
       />
 
-      {/* Top Glass Header */}
+      {/* Minimal Header */}
       <header
-        className="relative z-20 flex h-[68px] shrink-0 items-center justify-between border-b px-5 backdrop-blur-2xl"
+        className="relative z-20 flex h-[64px] shrink-0 items-center justify-between border-b px-4 backdrop-blur-xl"
         style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}
       >
-        <div className="flex items-center gap-3.5 min-w-0">
+        <div className="flex items-center gap-3 min-w-0">
           <div className="relative shrink-0">
-            <div className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br ${conversation.grad} text-sm font-extrabold text-[#09090b] shadow-lg`}>
+            <div
+              className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold"
+              style={{ background: 'var(--bg-surface-hover)', color: 'var(--text-primary)' }}
+            >
               {conversation.avatar}
             </div>
-            {conversation.online && (
-              <span className="online-pulse absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#0e0e12] bg-emerald-400" />
+            {conversation.online && !isBlocked && (
+              <span className="online-pulse absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#111b21] bg-[#00a884]" />
             )}
           </div>
           <div className="min-w-0">
-            <h2 className="flex items-center gap-1.5 truncate text-base font-extrabold tracking-tight">
-              {conversation.type === 'GROUP' && <Hash className="h-4 w-4 opacity-60" />}
+            <h2 className="flex items-center gap-1 truncate text-[15px] font-semibold">
+              {conversation.type === 'GROUP' && <Hash className="h-3.5 w-3.5 opacity-60" />}
               {conversation.name}
             </h2>
-            <p className="truncate text-xs" style={{ color: conversation.typingUsers?.length && showTyping ? 'var(--accent)' : 'var(--text-secondary)' }}>
-              {conversation.typingUsers?.length && showTyping
-                ? `${conversation.typingUsers[0]} is typing...`
-                : conversation.subtitle}
+            <p className="truncate text-xs" style={{ color: conversation.typingUsers?.length && showTyping && !isBlocked ? 'var(--accent)' : 'var(--text-secondary)' }}>
+              {isBlocked
+                ? 'Blocked'
+                : conversation.typingUsers?.length && showTyping
+                  ? `${conversation.typingUsers[0]} is typing...`
+                  : conversation.subtitle}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <motion.button
-            whileHover={{ scale: 1.08 }}
-            whileTap={{ scale: 0.92 }}
+        <div className="flex items-center gap-1">
+          <button
             onClick={onOpenWallpaperSettings}
-            title="Customize Wallpaper & Theme"
-            className="flex h-9 w-9 items-center justify-center rounded-xl transition-colors cursor-pointer"
-            style={{ background: 'var(--bg-surface)', color: 'var(--text-secondary)' }}
+            title="Wallpaper & Appearance"
+            className="flex h-9 w-9 items-center justify-center rounded-xl hover:bg-white/10 cursor-pointer"
+            style={{ color: 'var(--text-secondary)' }}
           >
-            <ImageIcon className="h-4 w-4" />
-          </motion.button>
-          <motion.button
-            whileHover={{ scale: 1.08 }}
-            whileTap={{ scale: 0.92 }}
-            title="Voice Call (Coming Soon)"
-            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl cursor-pointer"
-            style={{ background: 'var(--bg-surface)', color: 'var(--text-secondary)' }}
+            <ImageIcon className="h-4.5 w-4.5" />
+          </button>
+          <button
+            title="Voice call"
+            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl hover:bg-white/10 cursor-pointer"
+            style={{ color: 'var(--text-secondary)' }}
           >
-            <Phone className="h-4 w-4" />
-          </motion.button>
-          <motion.button
-            whileHover={{ scale: 1.08 }}
-            whileTap={{ scale: 0.92 }}
-            title="Video Call (Coming Soon)"
-            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl cursor-pointer"
-            style={{ background: 'var(--bg-surface)', color: 'var(--text-secondary)' }}
+            <Phone className="h-4.5 w-4.5" />
+          </button>
+          <button
+            title="Video call"
+            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl hover:bg-white/10 cursor-pointer"
+            style={{ color: 'var(--text-secondary)' }}
           >
-            <Video className="h-4 w-4" />
-          </motion.button>
-          <motion.button
-            whileHover={{ scale: 1.08 }}
-            whileTap={{ scale: 0.92 }}
+            <Video className="h-4.5 w-4.5" />
+          </button>
+          <button
             onClick={onToggleInfo}
-            title="Chat Info Drawer"
-            className="flex h-9 w-9 items-center justify-center rounded-xl transition-colors cursor-pointer"
-            style={{
-              background: infoOpen ? 'var(--accent)' : 'var(--bg-surface)',
-              color: infoOpen ? 'var(--accent-ink)' : 'var(--text-secondary)',
-            }}
+            title="Chat Info"
+            className="flex h-9 w-9 items-center justify-center rounded-xl hover:bg-white/10 cursor-pointer"
+            style={{ color: infoOpen ? 'var(--accent)' : 'var(--text-secondary)' }}
           >
-            <Info className="h-4 w-4" />
-          </motion.button>
+            <Info className="h-4.5 w-4.5" />
+          </button>
         </div>
       </header>
 
-      {/* Message Stream */}
-      <div className="relative z-10 flex-1 overflow-y-auto px-4 sm:px-6 py-5">
-        {/* Floating Date Pill */}
-        <div className="sticky top-0 z-10 mb-4 flex justify-center pointer-events-none">
+      {/* Messages */}
+      <div className="relative z-10 flex-1 overflow-y-auto px-4 sm:px-8 py-4">
+        <div className="sticky top-0 z-10 mb-3 flex justify-center pointer-events-none">
           <span
-            className="rounded-full border px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider backdrop-blur-xl shadow-sm"
+            className="rounded-lg border px-3 py-1 text-[11px] font-medium backdrop-blur-md"
             style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
           >
             Today
@@ -245,40 +229,35 @@ export default function ChatCanvas({
             {conversation.messages.map((msg) => {
               const isMe = msg.senderId === 'me'
               const isHovered = hoveredMsg === msg.id
+              const isDeleted = Boolean(msg.deletedForEveryone)
+
               return (
                 <motion.div
                   key={msg.id}
                   layout
-                  initial={{ opacity: 0, y: 16, scale: 0.96 }}
+                  initial={{ opacity: 0, y: 12, scale: 0.98 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                   onMouseEnter={() => setHoveredMsg(msg.id)}
                   onMouseLeave={() => setHoveredMsg(null)}
-                  className={`group relative flex items-end gap-2.5 ${isMe ? 'justify-end' : 'justify-start'}`}
+                  className={`group relative flex items-end gap-2 ${isMe ? 'justify-end' : 'justify-start'}`}
                 >
-                  {!isMe && (
-                    <div
-                      className={`mb-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${msg.grad || 'from-violet-500 to-cyan-500'} text-[11px] font-extrabold text-[#09090b]`}
-                    >
-                      {msg.avatar || msg.senderName?.[0] || '?'}
-                    </div>
-                  )}
-
-                  <div className={`relative max-w-[76%] sm:max-w-[66%] ${isMe ? 'items-end' : 'items-start'} flex flex-col`}>
-                    {/* Hover-reveal Reaction & Action Bar */}
+                  <div className={`relative max-w-[78%] sm:max-w-[65%] ${isMe ? 'items-end' : 'items-start'} flex flex-col`}>
+                    {/* Hover action bar */}
                     <AnimatePresence>
-                      {isHovered && (
+                      {isHovered && !isDeleted && (
                         <motion.div
-                          initial={{ opacity: 0, y: 6, scale: 0.92 }}
+                          initial={{ opacity: 0, y: 5, scale: 0.94 }}
                           animate={{ opacity: 1, y: 0, scale: 1 }}
-                          exit={{ opacity: 0, y: 4, scale: 0.92 }}
-                          className={`absolute -top-9 z-30 flex items-center gap-0.5 rounded-full border px-1.5 py-1 shadow-xl backdrop-blur-2xl ${isMe ? 'right-0' : 'left-0'}`}
+                          exit={{ opacity: 0, y: 3, scale: 0.94 }}
+                          className={`absolute -top-9 z-30 flex items-center gap-0.5 rounded-full border px-1.5 py-1 shadow-lg backdrop-blur-xl ${isMe ? 'right-0' : 'left-0'}`}
                           style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-strong)' }}
                         >
-                          {QUICK_EMOJIS.slice(0, 5).map((emoji) => (
+                          {QUICK_EMOJIS.slice(0, 4).map((emoji) => (
                             <motion.button
                               key={emoji}
-                              whileHover={{ scale: 1.35 }}
+                              whileHover={{ scale: 1.3 }}
                               whileTap={{ scale: 0.85 }}
                               onClick={() => onToggleReaction(msg.id, emoji)}
                               className="px-1 text-sm cursor-pointer"
@@ -287,50 +266,33 @@ export default function ChatCanvas({
                             </motion.button>
                           ))}
                           <span className="mx-1 h-3.5 w-px" style={{ background: 'var(--border-subtle)' }} />
-                          <button
-                            onClick={() => setReplyTo(msg)}
-                            title="Reply"
-                            className="rounded-full p-1 hover:bg-white/10 cursor-pointer"
-                          >
+                          <button onClick={() => setReplyTo(msg)} title="Reply" className="rounded-full p-1 hover:bg-white/10 cursor-pointer">
                             <Reply className="h-3.5 w-3.5" />
                           </button>
-                          <button
-                            onClick={() => onToggleStar(msg.id)}
-                            title="Star message"
-                            className="rounded-full p-1 hover:bg-white/10 cursor-pointer"
-                          >
+                          <button onClick={() => onToggleStar(msg.id)} title="Star" className="rounded-full p-1 hover:bg-white/10 cursor-pointer">
                             <Star
                               className="h-3.5 w-3.5"
-                              fill={msg.starred ? '#fbbf24' : 'none'}
-                              style={{ color: msg.starred ? '#fbbf24' : 'currentColor' }}
+                              fill={msg.starred ? '#eab308' : 'none'}
+                              style={{ color: msg.starred ? '#eab308' : 'currentColor' }}
                             />
+                          </button>
+                          <button onClick={() => setDeleteTarget(msg)} title="Delete message" className="rounded-full p-1 hover:bg-rose-500/15 text-rose-400 cursor-pointer">
+                            <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </motion.div>
                       )}
                     </AnimatePresence>
 
-                    {!isMe && conversation.type === 'GROUP' && (
-                      <span className="mb-1 ml-1 text-[11px] font-bold" style={{ color: 'var(--text-secondary)' }}>
-                        {msg.senderName}
-                      </span>
-                    )}
-
-                    {/* Message Bubble */}
+                    {/* Bubble */}
                     <div
-                      className={`${bubbleRadius} ${bubblePad} border shadow-lg backdrop-blur-xl transition-all ${isMe ? 'rounded-br-md' : 'rounded-bl-md'}`}
+                      className={`${bubbleRadius} ${bubblePad} border shadow-sm transition-all ${isMe ? 'rounded-tr-sm' : 'rounded-tl-sm'}`}
                       style={
                         isMe
-                          ? bubbleStyle === 'minimal'
-                            ? {
-                                background: 'rgb(var(--accent-rgb) / 0.16)',
-                                borderColor: 'rgb(var(--accent-rgb) / 0.45)',
-                                color: 'var(--text-primary)',
-                              }
-                            : {
-                                background: 'var(--accent)',
-                                borderColor: 'transparent',
-                                color: 'var(--accent-ink)',
-                              }
+                          ? {
+                              background: 'var(--bubble-out)',
+                              borderColor: 'transparent',
+                              color: 'var(--bubble-out-ink)',
+                            }
                           : {
                               background: 'var(--bubble-in)',
                               borderColor: 'var(--bubble-in-border)',
@@ -338,75 +300,81 @@ export default function ChatCanvas({
                             }
                       }
                     >
-                      {/* Reply quote */}
-                      {msg.replyTo && (
-                        <div
-                          className="mb-2 rounded-xl border-l-2 px-2.5 py-1.5 text-[11px]"
-                          style={{
-                            background: isMe && bubbleStyle !== 'minimal' ? 'rgba(0,0,0,0.12)' : 'var(--bg-surface)',
-                            borderColor: isMe && bubbleStyle !== 'minimal' ? '#09090b' : 'var(--accent)',
-                          }}
-                        >
-                          <div className="font-bold opacity-90">{msg.replyTo.senderName}</div>
-                          <div className="truncate opacity-75">{msg.replyTo.content}</div>
+                      {!isMe && conversation.type === 'GROUP' && !isDeleted && (
+                        <div className="mb-0.5 text-[11px] font-semibold" style={{ color: 'var(--accent)' }}>
+                          {msg.senderName}
                         </div>
                       )}
 
-                      {msg.kind === 'voice' && (
-                        <VoiceCard duration={msg.duration || '0:24'} accent={!isMe} />
-                      )}
-
-                      {msg.kind === 'image' && (
-                        <div className="mb-2 overflow-hidden rounded-xl border border-white/10">
-                          {msg.imageUrl ? (
-                            <img src={msg.imageUrl} alt={msg.imageTitle} className="max-h-56 w-full object-cover" />
-                          ) : (
-                            <div className={`flex h-36 w-60 flex-col items-center justify-center bg-gradient-to-br ${msg.imageGrad || 'from-cyan-500/30 to-violet-500/30'} p-3`}>
-                              <ImageIcon className="h-8 w-8 opacity-80 mb-1" />
-                              <span className="font-mono text-[11px] font-semibold">{msg.imageTitle}</span>
+                      {isDeleted ? (
+                        <p className="flex items-center gap-1.5 italic text-xs opacity-65">
+                          <Ban className="h-3.5 w-3.5" />
+                          This message was deleted
+                        </p>
+                      ) : (
+                        <>
+                          {msg.replyTo && (
+                            <div
+                              className="mb-1.5 rounded-lg border-l-2 px-2.5 py-1 text-[11px]"
+                              style={{ background: 'rgba(0,0,0,0.14)', borderColor: 'var(--accent)' }}
+                            >
+                              <div className="font-semibold" style={{ color: 'var(--accent)' }}>{msg.replyTo.senderName}</div>
+                              <div className="truncate opacity-80">{msg.replyTo.content}</div>
                             </div>
                           )}
-                        </div>
+
+                          {msg.kind === 'voice' && <VoiceCard duration={msg.duration || '0:24'} />}
+
+                          {msg.kind === 'image' && (
+                            <div className="mb-1.5 overflow-hidden rounded-lg">
+                              {msg.imageUrl ? (
+                                <img src={msg.imageUrl} alt={msg.imageTitle} className="max-h-60 w-full object-cover" />
+                              ) : (
+                                <div className="flex h-36 w-56 flex-col items-center justify-center rounded-lg p-3" style={{ background: 'rgba(0,0,0,0.18)' }}>
+                                  <ImageIcon className="h-7 w-7 opacity-70 mb-1" />
+                                  <span className="font-mono text-[11px] opacity-80">{msg.imageTitle}</span>
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {msg.kind === 'gif' && msg.gif && (
+                            <div className={`mb-1 flex w-48 flex-col items-center justify-center rounded-xl bg-gradient-to-br ${msg.gif.gradient} p-3 text-[#09090b]`}>
+                              <span className="text-3xl mb-0.5">{msg.gif.emoji}</span>
+                              <span className="text-xs font-extrabold">{msg.gif.title}</span>
+                              <span className="text-[10px] font-medium opacity-75">{msg.gif.subtitle}</span>
+                            </div>
+                          )}
+
+                          {msg.kind !== 'gif' && (
+                            <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
+                          )}
+                        </>
                       )}
 
-                      {msg.kind === 'gif' && msg.gif && (
-                        <motion.div
-                          animate={{ scale: [1, 1.02, 1] }}
-                          transition={{ repeat: Infinity, duration: 2.8 }}
-                          className={`mb-1 flex w-52 flex-col items-center justify-center rounded-xl bg-gradient-to-br ${msg.gif.gradient} p-4 text-[#09090b] shadow-inner`}
-                        >
-                          <span className="text-4xl mb-1">{msg.gif.emoji}</span>
-                          <span className="text-sm font-extrabold tracking-tight">{msg.gif.title}</span>
-                          <span className="text-[10px] font-bold opacity-80">{msg.gif.subtitle}</span>
-                        </motion.div>
-                      )}
-
-                      {msg.kind !== 'gif' && (
-                        <p className="whitespace-pre-wrap leading-relaxed font-medium">{msg.content}</p>
-                      )}
-
-                      <div className={`mt-1 flex items-center justify-end gap-1.5 font-mono text-[10px] ${isMe && bubbleStyle !== 'minimal' ? 'opacity-70' : 'opacity-55'}`}>
-                        {msg.starred && <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />}
+                      {/* Footer: Timestamp + Cute Animated Panda Status */}
+                      <div className="mt-1 flex items-center justify-end gap-1 font-mono text-[10px] opacity-75">
+                        {msg.starred && !isDeleted && <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />}
                         <span>{msg.time}</span>
-                        {isMe && showReadReceipts && <StatusTick status={msg.status} />}
+                        {isMe && !isDeleted && showReadReceipts && (
+                          <PandaStatus status={msg.status} size={18} />
+                        )}
                       </div>
                     </div>
 
                     {/* Reaction Pills */}
-                    {msg.reactions && Object.keys(msg.reactions).length > 0 && (
+                    {!isDeleted && msg.reactions && Object.keys(msg.reactions).length > 0 && (
                       <div className={`mt-1 flex flex-wrap gap-1 ${isMe ? 'justify-end' : 'justify-start'}`}>
                         {Object.entries(msg.reactions).map(([emoji, count]) => (
-                          <motion.button
+                          <button
                             key={emoji}
-                            whileHover={{ scale: 1.12 }}
-                            whileTap={{ scale: 0.9 }}
                             onClick={() => onToggleReaction(msg.id, emoji)}
-                            className="flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold backdrop-blur-xl cursor-pointer"
+                            className="flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] cursor-pointer"
                             style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}
                           >
                             <span>{emoji}</span>
                             <span className="font-mono text-[10px] opacity-80">{count}</span>
-                          </motion.button>
+                          </button>
                         ))}
                       </div>
                     )}
@@ -416,135 +384,185 @@ export default function ChatCanvas({
             })}
           </AnimatePresence>
 
-          {/* Animated Typing Wave */}
-          {conversation.typingUsers?.length > 0 && showTyping && (
-            <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="flex items-center gap-2.5"
-            >
+          {conversation.typingUsers?.length > 0 && showTyping && !isBlocked && (
+            <div className="flex items-center gap-2">
               <div
-                className="flex items-center gap-1.5 rounded-full border px-3.5 py-2 backdrop-blur-xl"
-                style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}
+                className="flex items-center gap-1 rounded-xl border px-3 py-2"
+                style={{ background: 'var(--bubble-in)', borderColor: 'var(--bubble-in-border)' }}
               >
                 {[0, 1, 2].map((i) => (
                   <motion.span
                     key={i}
-                    animate={{ y: [0, -5, 0] }}
-                    transition={{ repeat: Infinity, duration: 0.85, delay: i * 0.14 }}
-                    className="h-2 w-2 rounded-full"
-                    style={{ background: 'var(--accent)' }}
+                    animate={{ y: [0, -4, 0] }}
+                    transition={{ repeat: Infinity, duration: 0.9, delay: i * 0.14 }}
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ background: 'var(--text-secondary)' }}
                   />
                 ))}
-                <span className="ml-1.5 text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                  {conversation.typingUsers[0]} is typing
-                </span>
               </div>
-            </motion.div>
+            </div>
           )}
           <div ref={endRef} />
         </div>
       </div>
 
-      {/* Composer */}
-      <div className="relative z-20 px-4 pb-4 pt-2">
-        <AnimatePresence>
-          {pickerOpen && (
-            <EmojiGifPicker
-              onPickEmoji={(emoji) => setDraft((d) => d + emoji)}
-              onPickGif={(gif) => {
-                onSendGif(gif)
-                setPickerOpen(false)
-              }}
-              onClose={() => setPickerOpen(false)}
-            />
-          )}
-        </AnimatePresence>
-
-        <AnimatePresence>
-          {replyTo && (
+      {/* Delete Message Modal */}
+      <AnimatePresence>
+        {deleteTarget && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setDeleteTarget(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+          >
             <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 6 }}
-              className="mb-2 flex items-center justify-between rounded-2xl border-l-4 px-3.5 py-2 backdrop-blur-2xl"
-              style={{ background: 'var(--bg-pane)', borderLeftColor: 'var(--accent)' }}
+              initial={{ scale: 0.94, y: 10 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.94, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-xs rounded-2xl border p-5 shadow-2xl"
+              style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-strong)' }}
             >
-              <div className="min-w-0">
-                <p className="text-[11px] font-bold" style={{ color: 'var(--accent)' }}>
-                  Replying to {replyTo.senderName}
-                </p>
-                <p className="truncate text-xs opacity-75">{replyTo.content}</p>
+              <h3 className="text-base font-bold mb-1">Delete message?</h3>
+              <p className="text-xs mb-4" style={{ color: 'var(--text-secondary)' }}>
+                Choose who this message should be deleted for.
+              </p>
+              <div className="flex flex-col gap-2">
+                {deleteTarget.senderId === 'me' && (
+                  <button
+                    onClick={() => {
+                      onDeleteMessage(deleteTarget.id, 'everyone')
+                      setDeleteTarget(null)
+                    }}
+                    className="w-full rounded-xl bg-rose-500/15 py-2.5 text-xs font-bold text-rose-400 hover:bg-rose-500/25 cursor-pointer"
+                  >
+                    Delete for everyone
+                  </button>
+                )}
+                <button
+                  onClick={() => {
+                    onDeleteMessage(deleteTarget.id, 'me')
+                    setDeleteTarget(null)
+                  }}
+                  className="w-full rounded-xl py-2.5 text-xs font-bold hover:bg-white/10 cursor-pointer"
+                  style={{ background: 'var(--bg-surface)' }}
+                >
+                  Delete for me
+                </button>
+                <button
+                  onClick={() => setDeleteTarget(null)}
+                  className="w-full rounded-xl py-2 text-xs font-medium opacity-70 hover:opacity-100 cursor-pointer"
+                >
+                  Cancel
+                </button>
               </div>
-              <button onClick={() => setReplyTo(null)} className="rounded-lg p-1 hover:bg-white/10 cursor-pointer">
-                <X className="h-4 w-4" />
-              </button>
             </motion.div>
-          )}
-        </AnimatePresence>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-        <form
-          onSubmit={handleSend}
-          className="flex items-center gap-2 rounded-3xl border p-2 backdrop-blur-2xl shadow-2xl transition-all focus-within:border-[var(--accent)]"
-          style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-strong)' }}
-        >
-          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
+      {/* Composer OR Blocked Banner */}
+      <div className="relative z-20 px-4 pb-3 pt-2" style={{ background: 'var(--bg-pane)', borderTop: '1px solid var(--border-subtle)' }}>
+        {isBlocked ? (
+          <div className="flex items-center justify-center gap-3 py-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
+            <span>You blocked {conversation.name}. Unblock to send messages.</span>
+            <button
+              onClick={onUnblock}
+              className="rounded-lg px-3 py-1 font-semibold cursor-pointer"
+              style={{ background: 'var(--accent)', color: '#fff' }}
+            >
+              Unblock
+            </button>
+          </div>
+        ) : (
+          <>
+            <AnimatePresence>
+              {pickerOpen && (
+                <EmojiGifPicker
+                  onPickEmoji={(emoji) => setDraft((d) => d + emoji)}
+                  onPickGif={(gif) => {
+                    onSendGif(gif)
+                    setPickerOpen(false)
+                  }}
+                  onClose={() => setPickerOpen(false)}
+                />
+              )}
+            </AnimatePresence>
 
-          <motion.button
-            type="button"
-            whileHover={{ scale: 1.12, rotate: -6 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={() => setPickerOpen((o) => !o)}
-            title="Emojis & GIFs"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl cursor-pointer"
-            style={{ background: 'var(--bg-surface)', color: pickerOpen ? 'var(--accent)' : 'var(--text-secondary)' }}
-          >
-            <Smile className="h-5 w-5" />
-          </motion.button>
+            <AnimatePresence>
+              {replyTo && (
+                <motion.div
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 4 }}
+                  className="mb-2 flex items-center justify-between rounded-xl border-l-4 px-3 py-1.5"
+                  style={{ background: 'var(--bg-surface)', borderLeftColor: 'var(--accent)' }}
+                >
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold" style={{ color: 'var(--accent)' }}>
+                      Replying to {replyTo.senderName}
+                    </p>
+                    <p className="truncate text-xs opacity-75">{replyTo.content}</p>
+                  </div>
+                  <button onClick={() => setReplyTo(null)} className="rounded-lg p-1 hover:bg-white/10 cursor-pointer">
+                    <X className="h-4 w-4" />
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
-          <motion.button
-            type="button"
-            whileHover={{ scale: 1.12 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={() => fileRef.current?.click()}
-            title="Attach image"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl cursor-pointer"
-            style={{ background: 'var(--bg-surface)', color: 'var(--text-secondary)' }}
-          >
-            <Paperclip className="h-5 w-5" />
-          </motion.button>
-
-          <input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder={`Message ${conversation.type === 'GROUP' ? '#' : ''}${conversation.name}...`}
-            className="flex-1 bg-transparent px-2 text-sm font-medium outline-none placeholder:text-[var(--text-muted)]"
-          />
-
-          <motion.button
-            type="button"
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={onSendVoice}
-            title="Send voice note"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl cursor-pointer"
-            style={{ background: 'var(--bg-surface)', color: 'var(--text-secondary)' }}
-          >
-            <Mic className="h-5 w-5" />
-          </motion.button>
-
-          <motion.button
-            type="submit"
-            whileHover={{ scale: 1.08 }}
-            whileTap={{ scale: 0.92 }}
-            disabled={!draft.trim()}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl accent-glow cursor-pointer disabled:opacity-40 disabled:shadow-none"
-            style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
-            aria-label="Send message"
-          >
-            <Send className="h-4.5 w-4.5" />
-          </motion.button>
-        </form>
+            <form onSubmit={handleSend} className="flex items-center gap-2">
+              <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
+              <button
+                type="button"
+                onClick={() => setPickerOpen((o) => !o)}
+                title="Emojis & GIFs"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-white/10 cursor-pointer"
+                style={{ color: pickerOpen ? 'var(--accent)' : 'var(--text-secondary)' }}
+              >
+                <Smile className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                title="Attach photo"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-white/10 cursor-pointer"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                <Paperclip className="h-5 w-5" />
+              </button>
+              <input
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="Type a message"
+                className="flex-1 rounded-xl px-4 py-2.5 text-sm outline-none placeholder:text-[var(--text-muted)]"
+                style={{ background: 'var(--bg-surface)' }}
+              />
+              {draft.trim() ? (
+                <motion.button
+                  type="submit"
+                  whileTap={{ scale: 0.92 }}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full cursor-pointer"
+                  style={{ background: 'var(--accent)', color: '#fff' }}
+                  aria-label="Send message"
+                >
+                  <Send className="h-4 w-4" />
+                </motion.button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onSendVoice}
+                  title="Send voice note"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-white/10 cursor-pointer"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  <Mic className="h-5 w-5" />
+                </button>
+              )}
+            </form>
+          </>
+        )}
       </div>
     </main>
   )

@@ -1,12 +1,13 @@
+import { useState, useRef } from 'react'
 import { motion } from 'framer-motion'
-import { Star, Bell, ShieldCheck, MessageSquare, Image as ImageIcon } from 'lucide-react'
+import { Star, Bell, ShieldCheck, MessageSquare, Image as ImageIcon, Camera, Check } from 'lucide-react'
 import { CONTACTS, INITIAL_NOTIFICATIONS } from '../data/mockData'
 
 export function ContactsView({ onStartChat }) {
   return (
     <main className="flex-1 overflow-y-auto px-6 py-8">
       <div className="mx-auto max-w-4xl">
-        <h1 className="text-2xl font-extrabold tracking-tight mb-1">Workspace Contacts</h1>
+        <h1 className="text-2xl font-bold tracking-tight mb-1">Workspace Contacts</h1>
         <p className="text-sm mb-6" style={{ color: 'var(--text-secondary)' }}>
           Everyone inside your isolated organization workspace.
         </p>
@@ -15,32 +16,34 @@ export function ContactsView({ onStartChat }) {
             <motion.div
               key={c.id}
               whileHover={{ y: -2 }}
-              className="flex items-center justify-between rounded-3xl border p-4"
+              className="flex items-center justify-between rounded-2xl border p-4"
               style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div className="relative shrink-0">
-                  <div className={`flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br ${c.grad} text-sm font-extrabold text-[#09090b]`}>
+                  <div
+                    className="flex h-11 w-11 items-center justify-center rounded-full text-sm font-bold"
+                    style={{ background: 'var(--bg-surface-hover)', color: 'var(--text-primary)' }}
+                  >
                     {c.avatar}
                   </div>
                   {c.online && (
-                    <span className="online-pulse absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#0e0e12] bg-emerald-400" />
+                    <span className="online-pulse absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#111b21] bg-[#00a884]" />
                   )}
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate font-bold text-sm">{c.name}</p>
+                  <p className="truncate font-semibold text-sm">{c.name}</p>
                   <p className="truncate text-xs" style={{ color: 'var(--text-muted)' }}>{c.status}</p>
                 </div>
               </div>
-              <motion.button
-                whileTap={{ scale: 0.92 }}
+              <button
                 onClick={() => onStartChat(c)}
-                className="flex h-9 w-9 items-center justify-center rounded-xl cursor-pointer"
-                style={{ background: 'rgb(var(--accent-rgb) / 0.16)', color: 'var(--accent)' }}
+                className="flex h-9 w-9 items-center justify-center rounded-xl cursor-pointer hover:opacity-90"
+                style={{ background: 'rgb(var(--accent-rgb) / 0.14)', color: 'var(--accent)' }}
                 title="Message"
               >
                 <MessageSquare className="h-4 w-4" />
-              </motion.button>
+              </button>
             </motion.div>
           ))}
         </div>
@@ -51,13 +54,13 @@ export function ContactsView({ onStartChat }) {
 
 export function StarredView({ conversations }) {
   const starred = conversations.flatMap((c) =>
-    c.messages.filter((m) => m.starred).map((m) => ({ ...m, chatName: c.name })),
+    c.messages.filter((m) => m.starred && !m.deletedForEveryone).map((m) => ({ ...m, chatName: c.name })),
   )
   return (
     <main className="flex-1 overflow-y-auto px-6 py-8">
       <div className="mx-auto max-w-3xl">
-        <h1 className="text-2xl font-extrabold tracking-tight flex items-center gap-2 mb-1">
-          <Star className="h-6 w-6 fill-amber-400 text-amber-400" />
+        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2 mb-1">
+          <Star className="h-5 w-5 fill-amber-400 text-amber-400" />
           Starred Messages
         </h1>
         <p className="text-sm mb-6" style={{ color: 'var(--text-secondary)' }}>
@@ -65,9 +68,9 @@ export function StarredView({ conversations }) {
         </p>
         <div className="space-y-3">
           {starred.map((m) => (
-            <div key={m.id} className="rounded-3xl border p-4" style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}>
+            <div key={m.id} className="rounded-2xl border p-4" style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}>
               <div className="flex items-center justify-between text-xs mb-1.5" style={{ color: 'var(--text-muted)' }}>
-                <span className="font-bold" style={{ color: 'var(--accent)' }}>{m.senderName} • #{m.chatName}</span>
+                <span className="font-semibold" style={{ color: 'var(--accent)' }}>{m.senderName} • #{m.chatName}</span>
                 <span className="font-mono">{m.time}</span>
               </div>
               <p className="text-sm leading-relaxed">{m.content}</p>
@@ -81,29 +84,35 @@ export function StarredView({ conversations }) {
 
 export function MediaVaultView({ conversations }) {
   const media = conversations.flatMap((c) =>
-    c.messages.filter((m) => m.kind === 'image' || m.kind === 'gif').map((m) => ({ ...m, chatName: c.name })),
+    c.messages
+      .filter((m) => !m.deletedForEveryone && (m.kind === 'image' || m.kind === 'gif'))
+      .map((m) => ({ ...m, chatName: c.name })),
   )
   return (
     <main className="flex-1 overflow-y-auto px-6 py-8">
       <div className="mx-auto max-w-4xl">
-        <h1 className="text-2xl font-extrabold tracking-tight flex items-center gap-2 mb-1">
-          <ImageIcon className="h-6 w-6" style={{ color: 'var(--accent)' }} />
+        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2 mb-1">
+          <ImageIcon className="h-5 w-5" style={{ color: 'var(--accent)' }} />
           Media Vault
         </h1>
         <p className="text-sm mb-6" style={{ color: 'var(--text-secondary)' }}>
           Photos, diagrams, and GIFs shared across your workspace.
         </p>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-3">
           {media.map((m) => (
-            <motion.div
+            <div
               key={m.id}
-              whileHover={{ scale: 1.03, y: -3 }}
-              className={`flex h-40 flex-col items-center justify-center rounded-3xl bg-gradient-to-br ${m.gif?.gradient || m.imageGrad || 'from-cyan-500/30 to-violet-500/30'} p-4 text-center shadow-lg`}
+              className="flex h-36 flex-col items-center justify-center rounded-2xl border p-4 text-center"
+              style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}
             >
-              <span className="text-4xl mb-2">{m.gif?.emoji || '🖼️'}</span>
-              <p className="text-sm font-extrabold">{m.gif?.title || m.imageTitle}</p>
-              <p className="text-[11px] opacity-75">#{m.chatName}</p>
-            </motion.div>
+              {m.imageUrl ? (
+                <img src={m.imageUrl} alt={m.imageTitle} className="h-24 w-full rounded-xl object-cover mb-2" />
+              ) : (
+                <span className="text-3xl mb-1">{m.gif?.emoji || '🖼️'}</span>
+              )}
+              <p className="text-xs font-semibold truncate w-full">{m.gif?.title || m.imageTitle}</p>
+              <p className="text-[11px] opacity-60">#{m.chatName}</p>
+            </div>
           ))}
         </div>
       </div>
@@ -115,22 +124,22 @@ export function NotificationsView() {
   return (
     <main className="flex-1 overflow-y-auto px-6 py-8">
       <div className="mx-auto max-w-3xl">
-        <h1 className="text-2xl font-extrabold tracking-tight flex items-center gap-2 mb-6">
-          <Bell className="h-6 w-6" style={{ color: 'var(--accent)' }} />
+        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2 mb-6">
+          <Bell className="h-5 w-5" style={{ color: 'var(--accent)' }} />
           Activity Feed
         </h1>
         <div className="space-y-2.5">
           {INITIAL_NOTIFICATIONS.map((n) => (
             <div
               key={n.id}
-              className="flex items-center justify-between rounded-3xl border p-4"
+              className="flex items-center justify-between rounded-2xl border p-4"
               style={{
                 background: 'var(--bg-pane)',
-                borderColor: n.unread ? 'rgb(var(--accent-rgb) / 0.4)' : 'var(--border-subtle)',
+                borderColor: n.unread ? 'rgb(var(--accent-rgb) / 0.35)' : 'var(--border-subtle)',
               }}
             >
               <div>
-                <p className="text-sm font-bold">{n.title}</p>
+                <p className="text-sm font-semibold">{n.title}</p>
                 <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{n.detail}</p>
               </div>
               <span className="font-mono text-[11px]" style={{ color: 'var(--text-muted)' }}>{n.time}</span>
@@ -142,35 +151,143 @@ export function NotificationsView() {
   )
 }
 
-export function ProfileView({ user, isLive }) {
+export function ProfileView({ user, isLive, onUpdateProfile }) {
+  const [name, setName] = useState(user.displayName)
+  const [bio, setBio] = useState(user.bio || '')
+  const [statusText, setStatusText] = useState(user.statusText || 'Available')
+  const [photoUrl, setPhotoUrl] = useState(user.photoUrl || null)
+  const [saved, setSaved] = useState(false)
+  const fileRef = useRef(null)
+
+  function handlePhoto(e) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => setPhotoUrl(reader.result)
+    reader.readAsDataURL(file)
+  }
+
+  function handleSave(e) {
+    e.preventDefault()
+    onUpdateProfile({
+      displayName: name.trim() || user.displayName,
+      avatar: (name.trim() || user.displayName).slice(0, 2).toUpperCase(),
+      bio: bio.trim(),
+      statusText: statusText.trim(),
+      photoUrl,
+    })
+    setSaved(true)
+    setTimeout(() => setSaved(false), 1800)
+  }
+
   return (
     <main className="flex-1 overflow-y-auto px-6 py-8">
-      <div className="mx-auto max-w-2xl">
-        <div className="rounded-3xl border p-8 text-center" style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}>
-          <div className={`mx-auto mb-4 flex h-24 w-24 items-center justify-center rounded-3xl bg-gradient-to-br ${user.avatarGrad || 'from-lime-400 to-emerald-500'} text-3xl font-extrabold text-[#09090b] shadow-2xl`}>
-            {user.avatar}
+      <div className="mx-auto max-w-xl">
+        <h1 className="text-2xl font-bold tracking-tight mb-5">Edit Profile</h1>
+        <form
+          onSubmit={handleSave}
+          className="rounded-2xl border p-6 space-y-5"
+          style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}
+        >
+          {/* Photo upload */}
+          <div className="flex flex-col items-center">
+            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handlePhoto} />
+            <div className="relative">
+              <div
+                className="flex h-24 w-24 items-center justify-center rounded-full text-2xl font-bold overflow-hidden"
+                style={{ background: 'var(--accent)', color: '#fff' }}
+              >
+                {photoUrl ? (
+                  <img src={photoUrl} alt={name} className="h-full w-full object-cover" />
+                ) : (
+                  (name || 'OK').slice(0, 2).toUpperCase()
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                title="Upload photo"
+                className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#111b21] cursor-pointer"
+                style={{ background: 'var(--accent)', color: '#fff' }}
+              >
+                <Camera className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-3 flex items-center gap-2">
+              <span
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                style={{ background: 'rgb(var(--accent-rgb) / 0.14)', color: 'var(--accent)' }}
+              >
+                <ShieldCheck className="h-3 w-3" />
+                {user.role}
+              </span>
+              <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                {user.email}
+              </span>
+            </div>
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight">{user.displayName}</h1>
-          <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>{user.email}</p>
-          <div className="mt-4 flex items-center justify-center gap-2">
-            <span
-              className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold"
-              style={{ background: 'rgb(var(--accent-rgb) / 0.16)', color: 'var(--accent)' }}
+
+          <div className="space-y-3.5">
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                Display Name
+              </label>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent)]"
+                style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                About / Bio
+              </label>
+              <textarea
+                rows={3}
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                className="w-full resize-none rounded-xl border px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent)]"
+                style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                Status
+              </label>
+              <input
+                value={statusText}
+                onChange={(e) => setStatusText(e.target.value)}
+                placeholder="Available, In class, Busy..."
+                className="w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent)]"
+                style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between pt-2">
+            <span className="font-mono text-[11px]" style={{ color: isLive ? '#00a884' : 'var(--text-muted)' }}>
+              {isLive ? '● Live cluster connected' : '● Demo mode'}
+            </span>
+            <motion.button
+              type="submit"
+              whileTap={{ scale: 0.96 }}
+              className="flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-semibold cursor-pointer"
+              style={{ background: 'var(--accent)', color: '#fff' }}
             >
-              <ShieldCheck className="h-3.5 w-3.5" />
-              {user.role}
-            </span>
-            <span className="rounded-full border px-3 py-1 text-xs font-semibold" style={{ borderColor: 'var(--border-subtle)' }}>
-              {user.orgName || user.orgSlug}
-            </span>
+              {saved ? (
+                <>
+                  <Check className="h-4 w-4" />
+                  Saved
+                </>
+              ) : (
+                'Save changes'
+              )}
+            </motion.button>
           </div>
-          <p className="mx-auto mt-5 max-w-md text-sm" style={{ color: 'var(--text-secondary)' }}>
-            {user.bio || 'Connected to JAWAIS distributed real-time messaging.'}
-          </p>
-          <p className="mt-6 font-mono text-[11px]" style={{ color: isLive ? '#34d399' : 'var(--text-muted)' }}>
-            {isLive ? '● Connected to Spring Boot + Nginx + Redis Pub/Sub' : '● Demo Mode — click backend badge to sign in live'}
-          </p>
-        </div>
+        </form>
       </div>
     </main>
   )

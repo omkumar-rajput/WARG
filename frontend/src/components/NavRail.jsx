@@ -132,9 +132,14 @@ export default function NavRail({ activeView, onSelect, theme, onToggleTheme, us
           onClick={() => onSelect('profile')}
           title={user.displayName}
           aria-label="Profile"
-          className="relative flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-lime-400 to-emerald-500 text-xs font-extrabold text-[#09090b] cursor-pointer"
+          className="relative flex h-10 w-10 items-center justify-center rounded-full text-xs font-extrabold cursor-pointer overflow-visible"
+          style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
         >
-          {user.avatar || <User className="h-4 w-4" />}
+          {user.photoUrl ? (
+            <img src={user.photoUrl} alt={user.displayName} className="h-full w-full rounded-full object-cover" />
+          ) : (
+            user.avatar || <User className="h-4 w-4" />
+          )}
           <span className="online-pulse absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#09090b] bg-emerald-400" />
         </motion.button>
       </div>
