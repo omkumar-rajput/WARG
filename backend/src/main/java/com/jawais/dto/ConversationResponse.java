@@ -4,6 +4,7 @@ import com.jawais.domain.Conversation;
 import com.jawais.domain.ConversationType;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public record ConversationResponse(
@@ -12,15 +13,17 @@ public record ConversationResponse(
         ConversationType type,
         String name,
         UUID createdBy,
+        List<UUID> memberIds,
         Instant createdAt
 ) {
-    public static ConversationResponse from(Conversation c) {
+    public static ConversationResponse from(Conversation c, List<UUID> memberIds) {
         return new ConversationResponse(
                 c.getId(),
                 c.getOrganization().getId(),
                 c.getType(),
                 c.getName(),
                 c.getCreatedBy().getId(),
+                memberIds,
                 c.getCreatedAt()
         );
     }

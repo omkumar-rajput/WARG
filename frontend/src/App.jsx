@@ -83,6 +83,8 @@ export default function App() {
 
   const stompRef = useRef(null)
   const subRef = useRef(null)
+  const readSubRef = useRef(null)
+  const [stompConnected, setStompConnected] = useState(false)
 
   const selectedConv = useMemo(
     () => conversations.find((c) => c.id === selectedId) || null,
@@ -174,37 +176,59 @@ export default function App() {
     setContacts(mappedContacts)
 
     const mappedConvs = convList.map((c) => {
+      const otherMemberIds = (c.memberIds || []).filter((id) => id !== me.id)
+      const otherContact =
+        c.type === 'DIRECT'
+          ? mappedContacts.find((u) => otherMemberIds.includes(u.id))
+          : null
       const displayName =
         c.type === 'GROUP'
           ? c.name || 'Group'
-          : mappedContacts.find((u) => u.id !== me.id)?.name || 'Direct chat'
+          : otherContact?.name || 'Direct chat'
+      const convMembers =
+        c.type === 'GROUP'
+          ? [
+              { id: 'me', name: me.displayName, role: me.role, avatar: initials(me.displayName), online: true },
+              ...mappedContacts.filter((u) => otherMemberIds.includes(u.id)),
+            ]
+          : [
+              { id: 'me', name: me.displayName, role: me.role, avatar: initials(me.displayName), online: true },
+              ...(otherContact ? [otherContact] : []),
+            ]
+      const isOnline =
+        c.type === 'GROUP'
+          ? otherMemberIds.some((id) => onlineSet.has(id))
+          : Boolean(otherContact && onlineSet.has(otherContact.id))
+
       return {
         id: c.id,
         type: c.type,
         name: displayName,
+        otherUserId: otherContact?.id || null,
+        memberIds: c.memberIds || [],
         avatar: initials(displayName),
         grad: '',
         pinned: false,
         unread: 0,
-        online: c.type === 'GROUP' ? onlineSet.size > 1 : mappedContacts.some((u) => u.online),
-        subtitle: c.type === 'GROUP' ? 'Group conversation' : 'Private chat',
+        online: isOnline,
+        subtitle: c.type === 'GROUP' ? `${convMembers.length} members` : isOnline ? 'Online' : 'Offline',
         typingUsers: [],
-        members: [
-          { id: 'me', name: me.displayName, role: me.role, avatar: initials(me.displayName), online: true },
-          ...mappedContacts,
-        ],
+        members: convMembers,
         messages: [],
       }
     })
     setConversations(mappedConvs)
     setSelectedId((prev) => prev || mappedConvs[0]?.id || null)
 
-    // Keep Redis presence heartbeat alive every 15s
+    // Keep Redis presence heartbeat alive + track WebSocket connection state
     api.heartbeat().catch(() => {})
     if (stompRef.current) stompRef.current.deactivate()
+    setStompConnected(false)
     const client = createStompClient(activeToken, () => {
+      setStompConnected(true)
       client.publish({ destination: '/app/presence/heartbeat' })
     })
+    client.onDisconnect = () => setStompConnected(false)
     client.activate()
     stompRef.current = client
   }, [])
@@ -238,7 +262,7 @@ export default function App() {
       .finally(() => setBooting(false))
   }, [loadWorkspace])
 
-  // Refresh Redis online presence + heartbeat every 15s while logged in
+  // Refresh Redis online presence + heartbeat every 10s (updates contacts AND conversation headers)
   useEffect(() => {
     if (!user) return
     const interval = setInterval(async () => {
@@ -254,14 +278,24 @@ export default function App() {
             status: onlineSet.has(c.id) ? 'Online' : 'Offline',
           })),
         )
+        setConversations((prev) =>
+          prev.map((conv) => {
+            if (conv.type === 'DIRECT' && conv.otherUserId) {
+              const online = onlineSet.has(conv.otherUserId)
+              return { ...conv, online, subtitle: online ? 'Online' : 'Offline' }
+            }
+            const otherOnline = (conv.memberIds || []).some((id) => id !== user.id && onlineSet.has(id))
+            return { ...conv, online: otherOnline }
+          }),
+        )
       } catch {
         // Ignore transient network hiccup
       }
-    }, 15000)
+    }, 10000)
     return () => clearInterval(interval)
   }, [user])
 
-  // Load real message history from Postgres + subscribe via STOMP when switching chats
+  // Load real message history from Postgres + emit read receipt when opening a chat
   useEffect(() => {
     if (!user || !selectedId) return
     let cancelled = false
@@ -270,38 +304,83 @@ export default function App() {
       .getMessages(selectedId, null, 50)
       .then((page) => {
         if (cancelled) return
-        // Backend returns newest-first for cursor pagination -> reverse for chronological chat stream
         const ordered = [...(page.messages || [])].reverse().map((m) => mapMessageFromApi(m, user.id))
         setConversations((prev) =>
           prev.map((c) => (c.id === selectedId ? { ...c, messages: ordered } : c)),
         )
-      })
-      .catch(() => {})
-
-    const client = stompRef.current
-    if (client && client.connected) {
-      subRef.current?.unsubscribe()
-      subRef.current = client.subscribe(`/topic/conversations/${selectedId}`, (frame) => {
-        try {
-          const incoming = JSON.parse(frame.body)
-          const mapped = mapMessageFromApi(incoming, user.id)
-          setConversations((prev) =>
-            prev.map((c) => {
-              if (c.id !== selectedId) return c
-              if (c.messages.some((m) => m.id === mapped.id)) return c
-              return { ...c, messages: [...c.messages, mapped] }
-            }),
-          )
-        } catch {
-          // Ignore malformed frame
+        // Acknowledge the latest incoming message so the sender sees blue ticks live
+        const latestIncoming = [...ordered].reverse().find((m) => m.senderId !== 'me')
+        if (latestIncoming && stompRef.current?.connected) {
+          stompRef.current.publish({
+            destination: `/app/conversations/${selectedId}/read`,
+            body: JSON.stringify({ messageId: latestIncoming.id }),
+          })
         }
       })
-    }
+      .catch(() => {})
 
     return () => {
       cancelled = true
     }
   }, [user, selectedId, token])
+
+  // Subscribe to live STOMP messages + live read receipts (runs once WS connects AND on chat switch)
+  useEffect(() => {
+    if (!user || !selectedId || !stompConnected || !stompRef.current?.connected) return
+    const client = stompRef.current
+
+    subRef.current?.unsubscribe()
+    readSubRef.current?.unsubscribe()
+
+    subRef.current = client.subscribe(`/topic/conversations/${selectedId}`, (frame) => {
+      try {
+        const incoming = JSON.parse(frame.body)
+        const mapped = mapMessageFromApi(incoming, user.id)
+        setConversations((prev) =>
+          prev.map((c) => {
+            if (c.id !== selectedId) return c
+            if (c.messages.some((m) => m.id === mapped.id)) return c
+            return { ...c, messages: [...c.messages, mapped] }
+          }),
+        )
+        // Immediately send read receipt if message is from someone else and chat is open
+        if (mapped.senderId !== 'me' && client.connected) {
+          client.publish({
+            destination: `/app/conversations/${selectedId}/read`,
+            body: JSON.stringify({ messageId: mapped.id }),
+          })
+        }
+      } catch {
+        // Ignore malformed frame
+      }
+    })
+
+    readSubRef.current = client.subscribe(`/topic/conversations/${selectedId}/read`, (frame) => {
+      try {
+        const evt = JSON.parse(frame.body)
+        if (evt.userId === user.id) return
+        setConversations((prev) =>
+          prev.map((c) =>
+            c.id === selectedId
+              ? {
+                  ...c,
+                  messages: c.messages.map((m) =>
+                    m.senderId === 'me' ? { ...m, status: 'read' } : m,
+                  ),
+                }
+              : c,
+          ),
+        )
+      } catch {
+        // Ignore malformed frame
+      }
+    })
+
+    return () => {
+      subRef.current?.unsubscribe()
+      readSubRef.current?.unsubscribe()
+    }
+  }, [user, selectedId, stompConnected])
 
   useEffect(() => () => stompRef.current?.deactivate(), [])
 
@@ -496,6 +575,8 @@ export default function App() {
         id: created.id,
         type: 'DIRECT',
         name: contact.name,
+        otherUserId: contact.id,
+        memberIds: [user.id, contact.id],
         avatar: contact.avatar,
         grad: '',
         pinned: false,

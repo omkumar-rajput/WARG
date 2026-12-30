@@ -74,14 +74,20 @@ public class ConversationService {
             memberRepository.save(new ConversationMember(conversation.getId(), memberId));
         }
 
-        return ConversationResponse.from(conversation);
+        return ConversationResponse.from(conversation, List.copyOf(allMemberIds));
     }
 
     @Transactional(readOnly = true)
     public List<ConversationResponse> listMine(AuthenticatedUser currentUser) {
         return conversationRepository.findAllForUserInOrg(currentUser.organizationId(), currentUser.userId())
                 .stream()
-                .map(ConversationResponse::from)
+                .map(c -> {
+                    List<UUID> memberIds = memberRepository.findAllByIdConversationId(c.getId())
+                            .stream()
+                            .map(ConversationMember::getUserId)
+                            .toList();
+                    return ConversationResponse.from(c, memberIds);
+                })
                 .toList();
     }
 
