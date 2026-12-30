@@ -102,7 +102,7 @@ export default function SettingsView({
   }
 
   return (
-    <main className="flex-1 overflow-y-auto px-6 py-8">
+    <main className="flex-1 overflow-y-auto px-4 sm:px-6 pt-5 sm:pt-8 pb-24 md:pb-8" style={{ paddingTop: 'max(1.25rem, env(safe-area-inset-top))' }}>
       <div className="mx-auto max-w-2xl">
         <AnimatePresence mode="wait">
           {page === 'menu' ? (

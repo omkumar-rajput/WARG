@@ -70,7 +70,7 @@ export default function EmojiGifPicker({ onPickEmoji, onPickGif, onClose, theme 
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 8, scale: 0.96 }}
       transition={{ duration: 0.16 }}
-      className="absolute bottom-16 left-2 z-40 w-[356px] overflow-hidden rounded-2xl border shadow-2xl backdrop-blur-2xl"
+      className="absolute bottom-16 left-2 z-40 w-[min(356px,calc(100vw-16px))] overflow-hidden rounded-2xl border shadow-2xl backdrop-blur-2xl"
       style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-strong)' }}
     >
       {/* Header tabs */}

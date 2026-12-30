@@ -65,8 +65,8 @@ export default function AdminView({ user, contacts, conversations, onRefresh }) 
   const groupConvs = conversations.filter((c) => c.type === 'GROUP')
 
   return (
-    <main className="flex-1 overflow-y-auto px-6 py-8">
-      <div className="mx-auto max-w-3xl space-y-6">
+    <main className="flex-1 overflow-y-auto px-4 sm:px-6 pt-5 sm:pt-8 pb-24 md:pb-8" style={{ paddingTop: 'max(1.25rem, env(safe-area-inset-top))' }}>
+      <div className="mx-auto max-w-3xl space-y-5 sm:space-y-6">
         <header>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
             <ShieldCheck className="h-6 w-6" style={{ color: 'var(--accent)' }} />

@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { X } from 'lucide-react'
 import { ACCENT_THEMES, WALLPAPERS } from './data/mockData'
 import { createStompClient, api, getSavedToken, saveToken } from './lib/api'
+import { useIsMobile } from './lib/useIsMobile'
 import AuthPage from './components/AuthPage'
 import NavRail from './components/NavRail'
 import ConversationList from './components/ConversationList'
@@ -176,6 +177,8 @@ export default function App() {
   const [blockedNames, setBlockedNames] = useState([])
   const [search, setSearch] = useState('')
   const [tab, setTab] = useState('all')
+  const isMobile = useIsMobile()
+  const [mobileChatOpen, setMobileChatOpen] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
   const [newChatOpen, setNewChatOpen] = useState(false)
   const [toasts, setToasts] = useState([])
@@ -194,8 +197,12 @@ export default function App() {
   const activeViewRef = useRef(activeView)
   const prefsRef = useRef(prefs)
   const blockedNamesRef = useRef(blockedNames)
+  const isMobileRef = useRef(isMobile)
+  const mobileChatOpenRef = useRef(mobileChatOpen)
   const typingTimersRef = useRef(new Map())
   const toastTimersRef = useRef(new Map())
+  const pendingTypingRef = useRef(null)
+  const mobileHideTimerRef = useRef(null)
 
   useEffect(() => { userRef.current = user }, [user])
   useEffect(() => { contactsRef.current = contacts }, [contacts])
@@ -205,6 +212,13 @@ export default function App() {
   useEffect(() => { activeViewRef.current = activeView }, [activeView])
   useEffect(() => { prefsRef.current = prefs }, [prefs])
   useEffect(() => { blockedNamesRef.current = blockedNames }, [blockedNames])
+  useEffect(() => { isMobileRef.current = isMobile }, [isMobile])
+  useEffect(() => { mobileChatOpenRef.current = mobileChatOpen }, [mobileChatOpen])
+
+  const totalUnread = useMemo(
+    () => conversations.reduce((sum, c) => sum + (c.unread || 0), 0),
+    [conversations],
+  )
 
   const dismissToast = useCallback((id) => {
     clearTimeout(toastTimersRef.current.get(id))
@@ -457,7 +471,8 @@ export default function App() {
     )
 
     setConversations(dedupedConvs)
-    setSelectedId((prev) => prev || dedupedConvs[0]?.id || null)
+    // On desktop auto-open the first chat like WhatsApp Web; on mobile start at the Chats list like WhatsApp Mobile
+    setSelectedId((prev) => prev || (isMobileRef.current ? null : dedupedConvs[0]?.id || null))
 
     // Keep Redis presence alive & open a single low-latency STOMP WebSocket connection
     api.heartbeat().catch(() => {})
@@ -562,6 +577,8 @@ export default function App() {
 
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
+        clearTimeout(mobileHideTimerRef.current)
+        mobileHideTimerRef.current = null
         // Wake back up immediately on phone unlock / returning to tab
         if (stompRef.current && !stompRef.current.active) {
           stompRef.current.activate()
@@ -571,13 +588,19 @@ export default function App() {
         refreshConversations()
         const curConv = conversationsRef.current.find((c) => c.id === selectedIdRef.current)
         const latestIncoming = curConv ? [...(curConv.messages || [])].reverse().find((m) => m.senderId !== 'me') : null
-        if (latestIncoming && activeViewRef.current === 'chats') {
+        const viewingChat = activeViewRef.current === 'chats' && (!isMobileRef.current || mobileChatOpenRef.current)
+        if (latestIncoming && viewingChat) {
           emitReadReceipt(curConv.id, latestIncoming.id)
         }
       } else if (isTouchDevice) {
-        // On phones, locking screen / backgrounding immediately frees this session so teammates see Offline right away
-        markThisDeviceOffline()
-        stompRef.current?.deactivate()
+        // Brief 1.5s grace avoids tearing down WS on quick notification shade pulls / unlock transitions
+        clearTimeout(mobileHideTimerRef.current)
+        mobileHideTimerRef.current = setTimeout(() => {
+          if (document.visibilityState === 'hidden') {
+            markThisDeviceOffline()
+            stompRef.current?.deactivate()
+          }
+        }, 1500)
       }
     }
 
@@ -593,6 +616,7 @@ export default function App() {
     return () => {
       active = false
       clearInterval(keepalive)
+      clearTimeout(mobileHideTimerRef.current)
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('focus', onVisibility)
       window.removeEventListener('pagehide', onPageHide)
@@ -634,7 +658,9 @@ export default function App() {
           }),
         )
         const latestIncoming = [...ordered].reverse().find((m) => m.senderId !== 'me')
-        if (latestIncoming && document.visibilityState === 'visible' && activeViewRef.current === 'chats') {
+        const viewingChat =
+          activeViewRef.current === 'chats' && (!isMobileRef.current || mobileChatOpenRef.current)
+        if (latestIncoming && document.visibilityState === 'visible' && viewingChat) {
           emitReadReceipt(selectedId, latestIncoming.id)
         }
       })
@@ -657,11 +683,22 @@ export default function App() {
 
     // One-time sync right on connect/reconnect catches any missed events during sleep
     refreshConversations()
+    // Flush any queued typing event that arrived while mobile WebSocket was reconnecting
+    if (pendingTypingRef.current && Date.now() - pendingTypingRef.current.at < 4000) {
+      const pending = pendingTypingRef.current
+      pendingTypingRef.current = null
+      client.publish({
+        destination: `/app/conversations/${pending.convId}/typing`,
+        body: JSON.stringify({ typing: pending.typing }),
+      })
+    }
     const curConvOnConnect = conversationsRef.current.find((c) => c.id === selectedIdRef.current)
     const latestOnConnect = curConvOnConnect
       ? [...(curConvOnConnect.messages || [])].reverse().find((m) => m.senderId !== 'me')
       : null
-    if (latestOnConnect && document.visibilityState === 'visible' && activeViewRef.current === 'chats') {
+    const viewingOnConnect =
+      activeViewRef.current === 'chats' && (!isMobileRef.current || mobileChatOpenRef.current)
+    if (latestOnConnect && document.visibilityState === 'visible' && viewingOnConnect) {
       emitReadReceipt(curConvOnConnect.id, latestOnConnect.id)
     }
 
@@ -678,6 +715,7 @@ export default function App() {
           const isViewingThisChat =
             conversationId === selectedIdRef.current &&
             activeViewRef.current === 'chats' &&
+            (!isMobileRef.current || mobileChatOpenRef.current) &&
             document.visibilityState === 'visible'
 
           const targetExists = conversationsRef.current.some((c) => c.id === conversationId)
@@ -862,11 +900,21 @@ export default function App() {
   }
 
   function handleTyping(convId, isTyping) {
-    if (!convId || !stompRef.current?.connected) return
-    stompRef.current.publish({
-      destination: `/app/conversations/${convId}/typing`,
-      body: JSON.stringify({ typing: Boolean(isTyping) }),
-    })
+    if (!convId) return
+    if (stompRef.current?.connected) {
+      pendingTypingRef.current = null
+      stompRef.current.publish({
+        destination: `/app/conversations/${convId}/typing`,
+        body: JSON.stringify({ typing: Boolean(isTyping) }),
+      })
+      return
+    }
+    // Never drop typing on mobile while WS reconnects: queue for flush + fire REST fallback immediately
+    pendingTypingRef.current = { convId, typing: Boolean(isTyping), at: Date.now() }
+    if (stompRef.current && !stompRef.current.active) {
+      stompRef.current.activate()
+    }
+    api.sendTyping(convId, Boolean(isTyping)).catch(() => {})
   }
 
   async function handleSendMessage(content) {
@@ -1022,9 +1070,11 @@ export default function App() {
     if (!selectedConv) return
     setConversations((prev) => {
       const next = prev.filter((c) => c.id !== selectedConv.id)
-      setSelectedId(next[0]?.id || null)
+      setSelectedId(isMobileRef.current ? null : next[0]?.id || null)
       return next
     })
+    setMobileChatOpen(false)
+    setInfoOpen(false)
   }
 
   function handleToggleBlock() {
@@ -1066,6 +1116,17 @@ export default function App() {
     setInfoOpen(false)
     setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, unread: 0 } : c)))
     setActiveView('chats')
+    if (isMobileRef.current) {
+      setMobileChatOpen(true)
+    }
+  }
+
+  function handleNavSelect(view) {
+    setActiveView(view)
+    setInfoOpen(false)
+    if (isMobileRef.current) {
+      setMobileChatOpen(false)
+    }
   }
 
   async function handleStartChatWithContact(contact) {
@@ -1109,6 +1170,7 @@ export default function App() {
       setSelectedId(conv.id)
       setInfoOpen(false)
       setActiveView('chats')
+      if (isMobileRef.current) setMobileChatOpen(true)
     } catch {
       // Ignore
     }
@@ -1150,6 +1212,7 @@ export default function App() {
       setSelectedId(conv.id)
       setInfoOpen(false)
       setActiveView('chats')
+      if (isMobileRef.current) setMobileChatOpen(true)
     } catch {
       // Ignore
     }
@@ -1159,7 +1222,7 @@ export default function App() {
   if (booting) {
     return (
       <div
-        className="flex h-screen w-screen items-center justify-center"
+        className="flex h-[100dvh] w-screen items-center justify-center"
         style={{ background: '#090a0d', color: '#c9a96e' }}
       >
         <div
@@ -1177,86 +1240,125 @@ export default function App() {
     return <AuthPage onAuthenticated={handleAuthenticated} />
   }
 
+  const showMobileChatPane =
+    isMobile && (activeView === 'chats' || activeView === 'channels') && mobileChatOpen && Boolean(selectedConv)
+
   return (
-    <div className="flex h-screen w-screen overflow-hidden" style={{ background: 'var(--bg-app)', color: 'var(--text-primary)' }}>
-      <NavRail
-        activeView={activeView}
-        onSelect={setActiveView}
-        theme={theme}
-        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-        user={user}
-        isLive={true}
-      />
+    <div
+      className="flex h-[100dvh] w-screen overflow-hidden"
+      style={{ background: 'var(--bg-app)', color: 'var(--text-primary)' }}
+    >
+      {/* Desktop Left Rail — hidden on phones (bottom tab bar renders instead) */}
+      {!isMobile && (
+        <NavRail
+          activeView={activeView}
+          onSelect={handleNavSelect}
+          theme={theme}
+          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          user={user}
+          isLive={true}
+          isMobile={false}
+          totalUnread={totalUnread}
+        />
+      )}
 
       {(activeView === 'chats' || activeView === 'channels') && (
         <>
-          <ConversationList
-            conversations={conversations}
-            drafts={drafts}
-            selectedId={selectedId}
-            onSelect={handleSelectConversation}
-            search={search}
-            onSearch={setSearch}
-            tab={tab}
-            onTab={setTab}
-            onNewChat={() => setNewChatOpen(true)}
-            mode={activeView}
-            isLive={true}
-            onOpenAuth={() => {}}
-          />
-          {infoOpen && selectedConv ? (
-            <InfoDrawer
-              conversation={selectedConv}
-              onClose={() => setInfoOpen(false)}
-              onTogglePin={handleTogglePin}
-              onSetMute={handleSetMute}
-              onUpdateGroupPhoto={handleUpdateGroupPhoto}
-              wallpaperId={wallpaperId}
-              onSelectWallpaper={(id) => {
-                setCustomWallpaperUrl(null)
-                setWallpaperId(id)
-              }}
-              onClearChat={handleClearChat}
-              onDeleteChat={handleDeleteChat}
-              onExitGroup={handleDeleteChat}
-              isBlocked={isSelectedBlocked}
-              onToggleBlock={handleToggleBlock}
-            />
-          ) : (
-            <ChatCanvas
-              conversation={selectedConv}
-              draftValue={selectedConv ? drafts[selectedConv.id] || '' : ''}
-              onDraftChange={(val) => selectedConv && handleDraftChange(selectedConv.id, val)}
-              wallpaper={activeWallpaper}
-              wallpaperBlur={wallpaperBlur}
-              wallpaperDim={wallpaperDim}
-              customWallpaperUrl={customWallpaperUrl}
-              bubbleStyle={bubbleStyle}
-              density={density}
-              showTyping={prefs.typingIndicator}
-              showReadReceipts={prefs.readReceipts}
-              userRole={user.role}
-              isBlocked={isSelectedBlocked}
-              onUnblock={handleToggleBlock}
-              onSendMessage={handleSendMessage}
-              onTyping={handleTyping}
-              onSendGif={handleSendGif}
-              onSendVoice={handleSendVoice}
-              onSendImage={handleSendImage}
-              onToggleReaction={handleToggleReaction}
-              onToggleStar={handleToggleStar}
-              onDeleteMessage={handleDeleteMessage}
-              onToggleInfo={() => setInfoOpen(true)}
-              onTogglePin={handleTogglePin}
-              onSetMute={handleSetMute}
-              onClearChat={handleClearChat}
-              onDeleteChat={handleDeleteChat}
-              onExitGroup={handleDeleteChat}
-              onToggleBlock={handleToggleBlock}
-              onOpenWallpaperSettings={() => setActiveView('settings')}
+          {/* On phone, show EITHER full-screen chat list OR full-screen chat canvas (WhatsApp Mobile pattern) */}
+          {(!isMobile || !showMobileChatPane) && (
+            <ConversationList
+              conversations={conversations}
+              drafts={drafts}
+              selectedId={selectedId}
+              onSelect={handleSelectConversation}
+              search={search}
+              onSearch={setSearch}
+              tab={tab}
+              onTab={setTab}
+              onNewChat={() => setNewChatOpen(true)}
+              mode={activeView}
+              isLive={true}
+              isMobile={isMobile}
+              user={user}
+              theme={theme}
+              onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              onOpenProfile={() => handleNavSelect('profile')}
+              onOpenAuth={() => {}}
             />
           )}
+          {(!isMobile || showMobileChatPane) &&
+            (infoOpen && selectedConv ? (
+              <InfoDrawer
+                conversation={selectedConv}
+                onClose={() => setInfoOpen(false)}
+                onTogglePin={handleTogglePin}
+                onSetMute={handleSetMute}
+                onUpdateGroupPhoto={handleUpdateGroupPhoto}
+                wallpaperId={wallpaperId}
+                onSelectWallpaper={(id) => {
+                  setCustomWallpaperUrl(null)
+                  setWallpaperId(id)
+                }}
+                onClearChat={handleClearChat}
+                onDeleteChat={handleDeleteChat}
+                onExitGroup={handleDeleteChat}
+                isBlocked={isSelectedBlocked}
+                onToggleBlock={handleToggleBlock}
+              />
+            ) : (
+              <ChatCanvas
+                conversation={selectedConv}
+                draftValue={selectedConv ? drafts[selectedConv.id] || '' : ''}
+                onDraftChange={(val) => selectedConv && handleDraftChange(selectedConv.id, val)}
+                wallpaper={activeWallpaper}
+                wallpaperBlur={wallpaperBlur}
+                wallpaperDim={wallpaperDim}
+                customWallpaperUrl={customWallpaperUrl}
+                bubbleStyle={bubbleStyle}
+                density={density}
+                showTyping={prefs.typingIndicator}
+                showReadReceipts={prefs.readReceipts}
+                userRole={user.role}
+                isBlocked={isSelectedBlocked}
+                onUnblock={handleToggleBlock}
+                onSendMessage={handleSendMessage}
+                onTyping={handleTyping}
+                onSendGif={handleSendGif}
+                onSendVoice={handleSendVoice}
+                onSendImage={handleSendImage}
+                onToggleReaction={handleToggleReaction}
+                onToggleStar={handleToggleStar}
+                onDeleteMessage={handleDeleteMessage}
+                onToggleInfo={() => setInfoOpen(true)}
+                onTogglePin={handleTogglePin}
+                onSetMute={handleSetMute}
+                onClearChat={handleClearChat}
+                onDeleteChat={handleDeleteChat}
+                onExitGroup={handleDeleteChat}
+                onToggleBlock={handleToggleBlock}
+                onOpenWallpaperSettings={() => handleNavSelect('settings')}
+                isMobile={isMobile}
+                onBack={() => {
+                  setMobileChatOpen(false)
+                  setInfoOpen(false)
+                }}
+              />
+            ))}
         </>
+      )}
+
+      {/* WhatsApp-style Bottom Navigation Bar on phones (hidden while inside a chat thread) */}
+      {isMobile && !showMobileChatPane && (
+        <NavRail
+          activeView={activeView}
+          onSelect={handleNavSelect}
+          theme={theme}
+          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          user={user}
+          isLive={true}
+          isMobile={true}
+          totalUnread={totalUnread}
+        />
       )}
 
       {activeView === 'contacts' && (

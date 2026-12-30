@@ -60,6 +60,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(clientMsgId ? { content, clientMsgId } : { content }),
     }),
+  sendTyping: (conversationId, typing) =>
+    request(`/api/conversations/${conversationId}/typing`, {
+      method: 'POST',
+      body: JSON.stringify({ typing: Boolean(typing) }),
+    }),
   heartbeat: () => request('/api/presence/heartbeat', { method: 'POST' }),
   offline: () => request('/api/presence/offline', { method: 'POST' }),
   offlineBeacon: () => {

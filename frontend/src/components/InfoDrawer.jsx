@@ -66,8 +66,12 @@ export default function InfoDrawer({
     >
       {/* Top Bar */}
       <header
-        className="sticky top-0 z-20 flex h-[64px] shrink-0 items-center gap-3 border-b px-5 backdrop-blur-xl"
-        style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}
+        className="sticky top-0 z-20 flex min-h-[58px] sm:h-[64px] shrink-0 items-center gap-2 border-b px-3 sm:px-5 backdrop-blur-xl"
+        style={{
+          background: 'var(--bg-pane)',
+          borderColor: 'var(--border-subtle)',
+          paddingTop: 'env(safe-area-inset-top)',
+        }}
       >
         <button
           onClick={onClose}
@@ -80,7 +84,7 @@ export default function InfoDrawer({
         <span className="text-sm font-semibold opacity-60">• {conversation.type === 'GROUP' ? 'Group Info' : 'Contact Info'}</span>
       </header>
 
-      <div className="mx-auto w-full max-w-2xl px-6 py-8 space-y-5">
+      <div className="mx-auto w-full max-w-2xl px-4 sm:px-6 py-5 sm:py-8 pb-10 space-y-4 sm:space-y-5">
         {/* Hero Profile Card */}
         <section
           className="flex flex-col items-center rounded-2xl border p-8 text-center"

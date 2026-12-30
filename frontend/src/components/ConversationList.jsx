@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion'
-import { Search, Plus, Pin, BellOff, Sparkles } from 'lucide-react'
+import { Search, Plus, Pin, BellOff, Sparkles, Sun, Moon } from 'lucide-react'
 import ReadStatus from './ReadStatus'
 
 const TABS = [
@@ -20,6 +20,11 @@ export default function ConversationList({
   onNewChat,
   mode = 'chats',
   isLive,
+  isMobile = false,
+  user,
+  theme,
+  onToggleTheme,
+  onOpenProfile,
   onOpenAuth,
 }) {
   const filtered = conversations
@@ -41,40 +46,89 @@ export default function ConversationList({
 
   return (
     <section
-      className="flex h-full w-full max-w-[330px] shrink-0 flex-col border-r backdrop-blur-xl"
-      style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}
+      className={`relative flex h-full shrink-0 flex-col backdrop-blur-xl ${
+        isMobile ? 'w-full flex-1' : 'w-[330px] border-r'
+      }`}
+      style={{
+        background: 'var(--bg-pane)',
+        borderColor: 'var(--border-subtle)',
+        paddingTop: isMobile ? 'env(safe-area-inset-top)' : undefined,
+      }}
     >
       {/* Header */}
-      <div className="flex items-center justify-between px-4 pt-5 pb-3">
-        <div>
-          <h1 className="text-xl font-extrabold tracking-tight flex items-center gap-2">
-            {mode === 'channels' ? 'Groups' : 'Messages'}
-            <span
-              className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
-              style={{ background: 'rgb(var(--accent-rgb) / 0.16)', color: 'var(--accent)' }}
-            >
-              {filtered.length}
-            </span>
-          </h1>
+      <div className={`flex items-center justify-between px-4 ${isMobile ? 'pt-4 pb-2.5' : 'pt-5 pb-3'}`}>
+        <div className="min-w-0">
+          {isMobile ? (
+            <h1 className="flex items-center gap-2 text-[22px] font-extrabold tracking-wide">
+              <span style={{ color: 'var(--accent)' }}>
+                {mode === 'channels' ? 'Groups' : 'WARG'}
+              </span>
+              <span
+                className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+                style={{ background: 'rgb(var(--accent-rgb) / 0.16)', color: 'var(--accent)' }}
+              >
+                {filtered.length}
+              </span>
+            </h1>
+          ) : (
+            <h1 className="text-xl font-extrabold tracking-tight flex items-center gap-2">
+              {mode === 'channels' ? 'Groups' : 'Messages'}
+              <span
+                className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+                style={{ background: 'rgb(var(--accent-rgb) / 0.16)', color: 'var(--accent)' }}
+              >
+                {filtered.length}
+              </span>
+            </h1>
+          )}
         </div>
 
-        <motion.button
-          whileHover={{ scale: 1.08, rotate: 90 }}
-          whileTap={{ scale: 0.92 }}
-          onClick={onNewChat}
-          title="New Chat or Channel"
-          aria-label="New conversation"
-          className="flex h-9 w-9 items-center justify-center rounded-xl accent-glow cursor-pointer"
-          style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
-        >
-          <Plus className="h-5 w-5" strokeWidth={2.5} />
-        </motion.button>
+        {isMobile ? (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label="Toggle theme"
+              className="flex h-9 w-9 items-center justify-center rounded-full cursor-pointer"
+              style={{ background: 'var(--bg-surface)', color: 'var(--text-secondary)' }}
+            >
+              {theme === 'dark' ? <Sun className="h-4.5 w-4.5" /> : <Moon className="h-4.5 w-4.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={onOpenProfile}
+              aria-label="Open profile"
+              className="relative flex h-9 w-9 items-center justify-center rounded-full text-xs font-extrabold cursor-pointer"
+              style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+            >
+              {user?.photoUrl ? (
+                <img src={user.photoUrl} alt={user.displayName} className="h-full w-full rounded-full object-cover" />
+              ) : (
+                user?.avatar || 'ME'
+              )}
+            </button>
+          </div>
+        ) : (
+          <motion.button
+            whileHover={{ scale: 1.08, rotate: 90 }}
+            whileTap={{ scale: 0.92 }}
+            onClick={onNewChat}
+            title="New Chat or Channel"
+            aria-label="New conversation"
+            className="flex h-9 w-9 items-center justify-center rounded-xl accent-glow cursor-pointer"
+            style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+          >
+            <Plus className="h-5 w-5" strokeWidth={2.5} />
+          </motion.button>
+        )}
       </div>
 
       {/* Search */}
-      <div className="px-4 pb-3">
+      <div className="px-4 pb-2.5">
         <div
-          className="flex items-center gap-2 rounded-2xl border px-3 py-2 transition-all focus-within:border-[var(--accent)]"
+          className={`flex items-center gap-2 border px-3.5 py-2 transition-all focus-within:border-[var(--accent)] ${
+            isMobile ? 'rounded-full' : 'rounded-2xl'
+          }`}
           style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
         >
           <Search className="h-4 w-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
@@ -82,27 +136,29 @@ export default function ConversationList({
             value={search}
             onChange={(e) => onSearch(e.target.value)}
             placeholder="Search chats, messages..."
-            className="w-full bg-transparent text-sm outline-none placeholder:text-[var(--text-muted)]"
+            className="w-full bg-transparent text-[16px] sm:text-sm outline-none placeholder:text-[var(--text-muted)]"
           />
         </div>
       </div>
 
       {/* Animated Filter Tabs */}
-      <div className="flex gap-1.5 px-4 pb-3">
+      <div className="flex gap-1.5 px-4 pb-2.5">
         {TABS.map((t) => {
           const active = tab === t.id
           return (
             <button
               key={t.id}
               onClick={() => onTab(t.id)}
-              className="relative rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
+              className={`relative px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                isMobile ? 'rounded-full' : 'rounded-xl'
+              }`}
               style={{ color: active ? 'var(--accent-ink)' : 'var(--text-secondary)' }}
             >
               {active && (
                 <motion.div
                   layoutId="conv-tab-pill"
                   transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                  className="absolute inset-0 rounded-xl"
+                  className={`absolute inset-0 ${isMobile ? 'rounded-full' : 'rounded-xl'}`}
                   style={{ background: 'var(--accent)' }}
                 />
               )}
@@ -113,7 +169,9 @@ export default function ConversationList({
       </div>
 
       {/* List */}
-      <div className="flex-1 overflow-y-auto px-2.5 pb-4 space-y-1">
+      <div
+        className={`flex-1 overflow-y-auto px-2.5 space-y-0.5 ${isMobile ? 'pb-24' : 'pb-4'}`}
+      >
         <AnimatePresence mode="popLayout">
           {filtered.length === 0 ? (
             <motion.div
@@ -152,19 +210,26 @@ export default function ConversationList({
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.96 }}
-                  whileHover={{ x: 3 }}
+                  whileHover={isMobile ? undefined : { x: 3 }}
                   whileTap={{ scale: 0.985 }}
                   onClick={() => onSelect(conv.id)}
-                  className="group relative flex w-full items-center gap-3 rounded-2xl p-2.5 text-left transition-colors cursor-pointer"
+                  className={`group relative flex w-full items-center gap-3.5 text-left transition-colors cursor-pointer ${
+                    isMobile ? 'rounded-xl px-2 py-2.5 active:bg-white/5' : 'rounded-2xl p-2.5'
+                  }`}
                   style={{
-                    background: active ? 'rgb(var(--accent-rgb) / 0.12)' : 'transparent',
-                    border: active ? '1px solid rgb(var(--accent-rgb) / 0.35)' : '1px solid transparent',
+                    background: !isMobile && active ? 'rgb(var(--accent-rgb) / 0.12)' : 'transparent',
+                    border: !isMobile && active ? '1px solid rgb(var(--accent-rgb) / 0.35)' : '1px solid transparent',
                   }}
                 >
-                  {/* Avatar + presence */}
+                  {/* Avatar + presence — high contrast circular style like WhatsApp */}
                   <div className="relative shrink-0">
                     <div
-                      className={`flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br ${conv.grad} text-sm font-extrabold text-[#09090b] shadow-lg overflow-hidden`}
+                      className="flex h-12 w-12 items-center justify-center rounded-full text-sm font-bold shadow-sm overflow-hidden border"
+                      style={{
+                        background: 'var(--bg-surface-hover)',
+                        color: 'var(--text-primary)',
+                        borderColor: 'var(--border-subtle)',
+                      }}
                     >
                       {conv.photoUrl ? (
                         <img src={conv.photoUrl} alt={conv.name} className="h-full w-full object-cover" />
@@ -173,7 +238,10 @@ export default function ConversationList({
                       )}
                     </div>
                     {conv.online && (
-                      <span className="online-pulse absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-[#0e0e12] bg-emerald-400" />
+                      <span
+                        className="online-pulse absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 bg-[#00a884]"
+                        style={{ borderColor: 'var(--bg-pane)' }}
+                      />
                     )}
                   </div>
 
@@ -232,6 +300,23 @@ export default function ConversationList({
           )}
         </AnimatePresence>
       </div>
+
+      {/* WhatsApp-style Floating Action Button (+) on mobile */}
+      {isMobile && (
+        <motion.button
+          whileTap={{ scale: 0.9 }}
+          onClick={onNewChat}
+          aria-label="New conversation"
+          className="fixed right-4 z-30 flex h-14 w-14 items-center justify-center rounded-2xl shadow-2xl accent-glow cursor-pointer"
+          style={{
+            background: 'var(--accent)',
+            color: 'var(--accent-ink)',
+            bottom: 'calc(76px + env(safe-area-inset-bottom))',
+          }}
+        >
+          <Plus className="h-6 w-6" strokeWidth={2.5} />
+        </motion.button>
+      )}
     </section>
   )
 }

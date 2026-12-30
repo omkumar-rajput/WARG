@@ -26,6 +26,7 @@ import {
   Download,
   LogOut,
   Lock,
+  ArrowLeft,
 } from 'lucide-react'
 import { QUICK_EMOJIS } from '../data/mockData'
 import EmojiGifPicker from './EmojiGifPicker'
@@ -98,6 +99,8 @@ export default function ChatCanvas({
   onExitGroup,
   onToggleBlock,
   onOpenWallpaperSettings,
+  isMobile = false,
+  onBack,
 }) {
   const draft = draftValue
   const setDraft = (next) => {
@@ -135,7 +138,7 @@ export default function ChatCanvas({
       return
     }
     const now = Date.now()
-    if (!isTypingActiveRef.current || now - lastTypingPingRef.current > 1800) {
+    if (!isTypingActiveRef.current || now - lastTypingPingRef.current > 1000) {
       isTypingActiveRef.current = true
       lastTypingPingRef.current = now
       onTyping?.(targetConvId, true)
@@ -146,7 +149,7 @@ export default function ChatCanvas({
         isTypingActiveRef.current = false
         onTyping?.(targetConvId, false)
       }
-    }, 2400)
+    }, 2500)
   }
 
   useEffect(() => {
@@ -238,45 +241,71 @@ export default function ChatCanvas({
         style={{ background: '#000', opacity: wallpaperDim / 100 }}
       />
 
-      {/* Minimal Header */}
+      {/* Minimal WhatsApp-aligned Header */}
       <header
-        className="relative z-20 flex h-[64px] shrink-0 items-center justify-between border-b px-4 backdrop-blur-xl"
-        style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}
+        className={`relative z-20 flex shrink-0 items-center justify-between border-b backdrop-blur-xl ${
+          isMobile ? 'min-h-[58px] px-2' : 'h-[64px] px-4'
+        }`}
+        style={{
+          background: 'var(--bg-pane)',
+          borderColor: 'var(--border-subtle)',
+          paddingTop: isMobile ? 'env(safe-area-inset-top)' : undefined,
+        }}
       >
-        <button
-          type="button"
-          onClick={onToggleInfo}
-          title="View chat info"
-          className="flex items-center gap-3 min-w-0 rounded-xl px-2 py-1.5 -ml-2 text-left transition-colors hover:bg-white/5 cursor-pointer"
-        >
-          <div className="relative shrink-0">
-            <div
-              className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold overflow-hidden"
-              style={{ background: 'var(--bg-surface-hover)', color: 'var(--text-primary)' }}
+        <div className="flex items-center min-w-0 flex-1">
+          {isMobile && onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label="Back to chats"
+              className="mr-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full active:bg-white/10 cursor-pointer"
+              style={{ color: 'var(--text-primary)' }}
             >
-              {conversation.photoUrl ? (
-                <img src={conversation.photoUrl} alt={conversation.name} className="h-full w-full object-cover" />
-              ) : (
-                conversation.avatar
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onToggleInfo}
+            title="View chat info"
+            className={`flex items-center gap-2.5 min-w-0 flex-1 rounded-xl text-left transition-colors hover:bg-white/5 cursor-pointer ${
+              isMobile ? 'px-1 py-1.5' : 'px-2 py-1.5 -ml-2'
+            }`}
+          >
+            <div className="relative shrink-0">
+              <div
+                className={`flex items-center justify-center rounded-full text-sm font-bold overflow-hidden ${
+                  isMobile ? 'h-9 w-9' : 'h-10 w-10'
+                }`}
+                style={{ background: 'var(--bg-surface-hover)', color: 'var(--text-primary)' }}
+              >
+                {conversation.photoUrl ? (
+                  <img src={conversation.photoUrl} alt={conversation.name} className="h-full w-full object-cover" />
+                ) : (
+                  conversation.avatar
+                )}
+              </div>
+              {conversation.online && !isBlocked && (
+                <span
+                  className="online-pulse absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 bg-[#00a884]"
+                  style={{ borderColor: 'var(--bg-pane)' }}
+                />
               )}
             </div>
-            {conversation.online && !isBlocked && (
-              <span className="online-pulse absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#111b21] bg-[#00a884]" />
-            )}
-          </div>
-          <div className="min-w-0">
-            <h2 className="flex items-center gap-1 truncate text-[15px] font-semibold">
-              {conversation.name ? conversation.name.charAt(0).toUpperCase() + conversation.name.slice(1) : ''}
-            </h2>
-            <p className="truncate text-xs" style={{ color: conversation.typingUsers?.length && showTyping && !isBlocked ? 'var(--accent)' : 'var(--text-secondary)' }}>
-              {isBlocked
-                ? 'Blocked'
-                : conversation.typingUsers?.length && showTyping
-                  ? `${conversation.typingUsers[0]} is typing...`
-                  : conversation.subtitle}
-            </p>
-          </div>
-        </button>
+            <div className="min-w-0">
+              <h2 className="flex items-center gap-1 truncate text-[15px] font-semibold leading-tight">
+                {conversation.name ? conversation.name.charAt(0).toUpperCase() + conversation.name.slice(1) : ''}
+              </h2>
+              <p className="truncate text-[11px] leading-tight mt-0.5" style={{ color: conversation.typingUsers?.length && showTyping && !isBlocked ? 'var(--accent)' : 'var(--text-secondary)' }}>
+                {isBlocked
+                  ? 'Blocked'
+                  : conversation.typingUsers?.length && showTyping
+                    ? `${conversation.typingUsers[0]} is typing...`
+                    : conversation.subtitle}
+              </p>
+            </div>
+          </button>
+        </div>
 
         <div className="relative flex items-center gap-1">
           <button
@@ -497,7 +526,12 @@ export default function ChatCanvas({
       </AnimatePresence>
 
       {/* Messages */}
-      <div className="relative z-10 flex-1 overflow-y-auto px-4 sm:px-8 py-4">
+      <div
+        className={`relative z-10 flex-1 overflow-y-auto py-3 ${isMobile ? 'px-3' : 'px-4 sm:px-8 py-4'}`}
+        onClick={() => {
+          if (isMobile && hoveredMsg) setHoveredMsg(null)
+        }}
+      >
         <div className="sticky top-0 z-10 mb-3 flex justify-center pointer-events-none">
           <span
             className="rounded-lg border px-3 py-1 text-[11px] font-medium backdrop-blur-md"
@@ -553,9 +587,18 @@ export default function ChatCanvas({
                   className={`group relative flex items-end gap-2 ${isMe ? 'justify-end' : 'justify-start'}`}
                 >
                   <div
-                    onMouseEnter={() => setHoveredMsg(msg.id)}
-                    onMouseLeave={() => setHoveredMsg(null)}
-                    className={`relative max-w-[78%] sm:max-w-[65%] ${isMe ? 'items-end' : 'items-start'} flex flex-col`}
+                    onMouseEnter={() => {
+                      if (!isMobile) setHoveredMsg(msg.id)
+                    }}
+                    onMouseLeave={() => {
+                      if (!isMobile) setHoveredMsg(null)
+                    }}
+                    onClick={(e) => {
+                      if (!isMobile || isDeleted) return
+                      e.stopPropagation()
+                      setHoveredMsg((prev) => (prev === msg.id ? null : msg.id))
+                    }}
+                    className={`relative ${isMobile ? 'max-w-[82%]' : 'max-w-[78%] sm:max-w-[65%]'} ${isMe ? 'items-end' : 'items-start'} flex flex-col`}
                   >
                     {/* Hover action bar */}
                     <AnimatePresence>
@@ -800,7 +843,14 @@ export default function ChatCanvas({
       </AnimatePresence>
 
       {/* Composer OR Blocked / Announcement Banner */}
-      <div className="relative z-20 px-4 pb-3 pt-2" style={{ background: 'var(--bg-pane)', borderTop: '1px solid var(--border-subtle)' }}>
+      <div
+        className={`relative z-20 pt-2 ${isMobile ? 'px-2' : 'px-4 pb-3'}`}
+        style={{
+          background: isMobile ? 'transparent' : 'var(--bg-pane)',
+          borderTop: isMobile ? 'none' : '1px solid var(--border-subtle)',
+          paddingBottom: isMobile ? 'max(0.5rem, env(safe-area-inset-bottom))' : undefined,
+        }}
+      >
         {conversation.readOnly && userRole === 'MEMBER' ? (
           <div className="flex items-center justify-center py-2 text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
             Only workspace admins and moderators can post in this announcement channel.
@@ -854,57 +904,121 @@ export default function ChatCanvas({
               )}
             </AnimatePresence>
 
-            <form onSubmit={handleSend} className="flex items-center gap-2">
+            <form onSubmit={handleSend} className={`flex items-center ${isMobile ? 'gap-1.5' : 'gap-2'}`}>
               <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
-              <button
-                type="button"
-                onClick={() => setPickerOpen((o) => !o)}
-                title="Emojis & GIFs"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-white/10 cursor-pointer"
-                style={{ color: pickerOpen ? 'var(--accent)' : 'var(--text-secondary)' }}
-              >
-                <Smile className="h-5 w-5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                title="Attach photo"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-white/10 cursor-pointer"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                <Paperclip className="h-5 w-5" />
-              </button>
-              <input
-                value={draft}
-                autoCapitalize="sentences"
-                onChange={(e) => {
-                  const val = e.target.value
-                  const next = draft === '' && val.length === 1 && /^[a-z]$/.test(val) ? val.toUpperCase() : val
-                  setDraft(next)
-                  pingTyping(next)
-                }}
-                onBlur={() => stopTypingNow()}
-                placeholder="Type a message"
-                className="flex-1 rounded-xl px-4 py-2.5 text-sm outline-none placeholder:text-[var(--text-muted)]"
-                style={{ background: 'var(--bg-surface)' }}
-              />
+              {isMobile ? (
+                <div
+                  className="flex flex-1 items-center gap-1 rounded-full border px-1.5 py-1 shadow-sm"
+                  style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setPickerOpen((o) => !o)}
+                    title="Emojis & GIFs"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full cursor-pointer"
+                    style={{ color: pickerOpen ? 'var(--accent)' : 'var(--text-secondary)' }}
+                  >
+                    <Smile className="h-5 w-5" />
+                  </button>
+                  <input
+                    value={draft}
+                    autoCapitalize="sentences"
+                    onChange={(e) => {
+                      const val = e.target.value
+                      const next = draft === '' && val.length === 1 && /^[a-z]$/.test(val) ? val.toUpperCase() : val
+                      setDraft(next)
+                      pingTyping(next)
+                    }}
+                    onInput={(e) => {
+                      const val = e.currentTarget.value
+                      if (val) pingTyping(val)
+                    }}
+                    onCompositionUpdate={(e) => {
+                      const val = e.currentTarget.value || e.data || 'x'
+                      pingTyping(val)
+                    }}
+                    placeholder="Message"
+                    className="flex-1 min-w-0 bg-transparent py-1.5 text-[16px] outline-none placeholder:text-[var(--text-muted)]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileRef.current?.click()}
+                    title="Attach photo"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full cursor-pointer"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    <Paperclip className="h-5 w-5" />
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setPickerOpen((o) => !o)}
+                    title="Emojis & GIFs"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-white/10 cursor-pointer"
+                    style={{ color: pickerOpen ? 'var(--accent)' : 'var(--text-secondary)' }}
+                  >
+                    <Smile className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fileRef.current?.click()}
+                    title="Attach photo"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-white/10 cursor-pointer"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    <Paperclip className="h-5 w-5" />
+                  </button>
+                  <input
+                    value={draft}
+                    autoCapitalize="sentences"
+                    onChange={(e) => {
+                      const val = e.target.value
+                      const next = draft === '' && val.length === 1 && /^[a-z]$/.test(val) ? val.toUpperCase() : val
+                      setDraft(next)
+                      pingTyping(next)
+                    }}
+                    onInput={(e) => {
+                      const val = e.currentTarget.value
+                      if (val) pingTyping(val)
+                    }}
+                    onCompositionUpdate={(e) => {
+                      const val = e.currentTarget.value || e.data || 'x'
+                      pingTyping(val)
+                    }}
+                    onBlur={() => stopTypingNow()}
+                    placeholder="Type a message"
+                    className="flex-1 rounded-xl px-4 py-2.5 text-sm outline-none placeholder:text-[var(--text-muted)]"
+                    style={{ background: 'var(--bg-surface)' }}
+                  />
+                </>
+              )}
               {draft.trim() ? (
                 <motion.button
                   type="submit"
                   whileTap={{ scale: 0.92 }}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full cursor-pointer"
-                  style={{ background: 'var(--accent)', color: '#fff' }}
+                  className={`flex shrink-0 items-center justify-center rounded-full shadow-md cursor-pointer ${
+                    isMobile ? 'h-11 w-11' : 'h-10 w-10'
+                  }`}
+                  style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
                   aria-label="Send message"
                 >
-                  <Send className="h-4 w-4" />
+                  <Send className="h-4.5 w-4.5" />
                 </motion.button>
               ) : (
                 <button
                   type="button"
                   onClick={onSendVoice}
                   title="Send voice note"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-white/10 cursor-pointer"
-                  style={{ color: 'var(--text-secondary)' }}
+                  className={`flex shrink-0 items-center justify-center rounded-full cursor-pointer ${
+                    isMobile ? 'h-11 w-11 shadow-md' : 'h-10 w-10 hover:bg-white/10'
+                  }`}
+                  style={
+                    isMobile
+                      ? { background: 'var(--accent)', color: 'var(--accent-ink)' }
+                      : { color: 'var(--text-secondary)' }
+                  }
                 >
                   <Mic className="h-5 w-5" />
                 </button>

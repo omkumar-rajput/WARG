@@ -18,7 +18,72 @@ const NAV_ITEMS = [
   { id: 'starred', label: 'Starred', icon: Star },
 ]
 
-export default function NavRail({ activeView, onSelect, theme, onToggleTheme, user, isLive }) {
+export default function NavRail({
+  activeView,
+  onSelect,
+  theme,
+  onToggleTheme,
+  user,
+  isLive,
+  isMobile = false,
+  totalUnread = 0,
+}) {
+  // WhatsApp-style Bottom Navigation Bar on phones
+  if (isMobile) {
+    const mobileTabs = [
+      { id: 'chats', label: 'Chats', icon: MessageSquare, badge: totalUnread },
+      { id: 'channels', label: 'Groups', icon: MessagesSquare },
+      { id: 'contacts', label: 'Contacts', icon: Users },
+      user?.role === 'ADMIN'
+        ? { id: 'admin', label: 'Admin', icon: ShieldCheck }
+        : { id: 'starred', label: 'Starred', icon: Star },
+      { id: 'settings', label: 'Settings', icon: Settings },
+    ]
+    return (
+      <nav
+        className="fixed inset-x-0 bottom-0 z-30 flex items-stretch justify-around border-t px-1 pt-1.5 backdrop-blur-2xl"
+        style={{
+          background: 'var(--bg-rail)',
+          borderColor: 'var(--border-subtle)',
+          paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))',
+        }}
+        aria-label="Mobile navigation"
+      >
+        {mobileTabs.map(({ id, label, icon: Icon, badge }) => {
+          const active = activeView === id
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onSelect(id)}
+              aria-label={label}
+              className="relative flex flex-1 flex-col items-center justify-center gap-0.5 py-1 cursor-pointer"
+              style={{ color: active ? 'var(--accent)' : 'var(--text-secondary)' }}
+            >
+              <span
+                className="relative flex h-8 w-14 items-center justify-center rounded-full transition-colors"
+                style={{ background: active ? 'rgb(var(--accent-rgb) / 0.16)' : 'transparent' }}
+              >
+                <Icon className="h-5 w-5" strokeWidth={active ? 2.4 : 1.9} />
+                {badge > 0 && (
+                  <span
+                    className="absolute right-2 top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[10px] font-extrabold leading-none"
+                    style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+                  >
+                    {badge > 99 ? '99+' : badge}
+                  </span>
+                )}
+              </span>
+              <span className={`text-[10px] leading-tight ${active ? 'font-bold' : 'font-medium'}`}>
+                {label}
+              </span>
+            </button>
+          )
+        })}
+      </nav>
+    )
+  }
+
   return (
     <aside
       className="flex h-full w-[72px] shrink-0 flex-col items-center justify-between border-r py-4 backdrop-blur-2xl"

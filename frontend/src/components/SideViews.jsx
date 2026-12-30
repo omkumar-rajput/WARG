@@ -16,9 +16,9 @@ export function ContactsView({ contacts = [], onStartChat }) {
   })
 
   return (
-    <main className="flex-1 overflow-y-auto px-6 py-8">
+    <main className="flex-1 overflow-y-auto px-4 sm:px-6 pt-5 sm:pt-8 pb-24 md:pb-8" style={{ paddingTop: 'max(1.25rem, env(safe-area-inset-top))' }}>
       <div className="mx-auto max-w-3xl">
-        <h1 className="text-2xl font-bold tracking-tight mb-1">Workspace Contacts</h1>
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight mb-1">Workspace Contacts</h1>
         <p className="text-sm mb-5" style={{ color: 'var(--text-secondary)' }}>
           Everyone inside your isolated organization workspace.
         </p>
@@ -104,9 +104,9 @@ export function StarredView({ conversations }) {
     c.messages.filter((m) => m.starred && !m.deletedForEveryone).map((m) => ({ ...m, chatName: c.name })),
   )
   return (
-    <main className="flex-1 overflow-y-auto px-6 py-8">
+    <main className="flex-1 overflow-y-auto px-4 sm:px-6 pt-5 sm:pt-8 pb-24 md:pb-8" style={{ paddingTop: 'max(1.25rem, env(safe-area-inset-top))' }}>
       <div className="mx-auto max-w-3xl">
-        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2 mb-1">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight flex items-center gap-2 mb-1">
           <Star className="h-5 w-5 fill-amber-400 text-amber-400" />
           Starred Messages
         </h1>
@@ -159,9 +159,9 @@ export function ProfileView({ user, onUpdateProfile, onLogout }) {
   }
 
   return (
-    <main className="flex-1 overflow-y-auto px-6 py-8">
+    <main className="flex-1 overflow-y-auto px-4 sm:px-6 pt-5 sm:pt-8 pb-24 md:pb-8" style={{ paddingTop: 'max(1.25rem, env(safe-area-inset-top))' }}>
       <div className="mx-auto max-w-xl">
-        <h1 className="text-2xl font-bold tracking-tight mb-5">Edit Profile</h1>
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight mb-5">Edit Profile</h1>
         <form
           onSubmit={handleSave}
           className="rounded-2xl border p-6 space-y-5"
