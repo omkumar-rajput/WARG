@@ -818,7 +818,15 @@ export default function ChatCanvas({
               </button>
               <input
                 value={draft}
-                onChange={(e) => setDraft(e.target.value)}
+                autoCapitalize="sentences"
+                onChange={(e) => {
+                  const val = e.target.value
+                  if (draft === '' && val.length === 1 && /^[a-z]$/.test(val)) {
+                    setDraft(val.toUpperCase())
+                  } else {
+                    setDraft(val)
+                  }
+                }}
                 placeholder="Type a message"
                 className="flex-1 rounded-xl px-4 py-2.5 text-sm outline-none placeholder:text-[var(--text-muted)]"
                 style={{ background: 'var(--bg-surface)' }}
