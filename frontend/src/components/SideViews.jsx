@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react'
 import { motion } from 'framer-motion'
-import { Star, Bell, ShieldCheck, MessageSquare, Image as ImageIcon, Camera, Check, Search } from 'lucide-react'
+import { Star, Bell, ShieldCheck, MessageSquare, Camera, Check, Search } from 'lucide-react'
 import { CONTACTS, INITIAL_NOTIFICATIONS } from '../data/mockData'
 
 export function ContactsView({ onStartChat }) {
@@ -120,44 +120,6 @@ export function StarredView({ conversations }) {
                 <span className="font-mono">{m.time}</span>
               </div>
               <p className="text-sm leading-relaxed">{m.content}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-    </main>
-  )
-}
-
-export function MediaVaultView({ conversations }) {
-  const media = conversations.flatMap((c) =>
-    c.messages
-      .filter((m) => !m.deletedForEveryone && (m.kind === 'image' || m.kind === 'gif'))
-      .map((m) => ({ ...m, chatName: c.name })),
-  )
-  return (
-    <main className="flex-1 overflow-y-auto px-6 py-8">
-      <div className="mx-auto max-w-4xl">
-        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2 mb-1">
-          <ImageIcon className="h-5 w-5" style={{ color: 'var(--accent)' }} />
-          Media Vault
-        </h1>
-        <p className="text-sm mb-6" style={{ color: 'var(--text-secondary)' }}>
-          Photos, diagrams, and GIFs shared across your workspace.
-        </p>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {media.map((m) => (
-            <div
-              key={m.id}
-              className="flex h-36 flex-col items-center justify-center rounded-2xl border p-4 text-center"
-              style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}
-            >
-              {m.imageUrl ? (
-                <img src={m.imageUrl} alt={m.imageTitle} className="h-24 w-full rounded-xl object-cover mb-2" />
-              ) : (
-                <span className="text-3xl mb-1">{m.gif?.emoji || '🖼️'}</span>
-              )}
-              <p className="text-xs font-semibold truncate w-full">{m.gif?.title || m.imageTitle}</p>
-              <p className="text-[11px] opacity-60">#{m.chatName}</p>
             </div>
           ))}
         </div>

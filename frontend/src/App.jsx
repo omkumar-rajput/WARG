@@ -16,7 +16,6 @@ import AuthModal from './components/AuthModal'
 import {
   ContactsView,
   StarredView,
-  MediaVaultView,
   NotificationsView,
   ProfileView,
 } from './components/SideViews'
@@ -457,7 +456,6 @@ export default function App() {
 
       {activeView === 'contacts' && <ContactsView onStartChat={handleStartChatWithContact} />}
       {activeView === 'starred' && <StarredView conversations={conversations} />}
-      {activeView === 'media' && <MediaVaultView conversations={conversations} />}
       {activeView === 'notifications' && <NotificationsView />}
       {activeView === 'profile' && (
         <ProfileView user={user} isLive={isLive} onUpdateProfile={handleUpdateProfile} />

@@ -4,7 +4,6 @@ import {
   Hash,
   Users,
   Star,
-  Image as ImageIcon,
   Bell,
   User,
   Settings,
@@ -18,7 +17,6 @@ const NAV_ITEMS = [
   { id: 'channels', label: 'Channels', icon: Hash },
   { id: 'contacts', label: 'Contacts', icon: Users },
   { id: 'starred', label: 'Starred', icon: Star },
-  { id: 'media', label: 'Media Vault', icon: ImageIcon },
   { id: 'notifications', label: 'Activity', icon: Bell, badge: 2 },
 ]
 
