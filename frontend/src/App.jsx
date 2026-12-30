@@ -125,13 +125,37 @@ export default function App() {
   }
 
   function appendMessage(convId, newMsg) {
-    setConversations((prev) =>
-      prev.map((c) => (c.id === convId ? { ...c, unread: 0, messages: [...c.messages, newMsg] } : c)),
-    )
-    // Demo progression: sent (dormant) -> delivered (stirring) -> read (seen)
+    const conv = conversations.find((c) => c.id === convId)
+    const isBrowserOnline = typeof navigator === 'undefined' ? true : navigator.onLine
+    const isRecipientOnline = Boolean(conv?.online)
+
+    // Presence- & network-aware initial status (just like real WhatsApp):
+    // - Browser offline or recipient offline -> 'sent' (full egg, waits for delivery)
+    // - Recipient online & active -> skips intermediate stages straight to 'read' (full chick)
+    let resolvedStatus = newMsg.status
     if (newMsg.senderId === 'me') {
-      setTimeout(() => updateMsgStatus(convId, newMsg.id, 'delivered'), 1600)
-      setTimeout(() => updateMsgStatus(convId, newMsg.id, 'read'), 3200)
+      if (!isBrowserOnline) {
+        resolvedStatus = 'sent'
+      } else if (isRecipientOnline) {
+        resolvedStatus = prefs.readReceipts ? 'read' : 'delivered'
+      } else {
+        resolvedStatus = 'sent'
+      }
+    }
+
+    const msgToAppend = { ...newMsg, status: resolvedStatus }
+
+    setConversations((prev) =>
+      prev.map((c) => (c.id === convId ? { ...c, unread: 0, messages: [...c.messages, msgToAppend] } : c)),
+    )
+
+    // If browser comes back online later, promote waiting 'sent' eggs straight to 'delivered' (hatching chick)
+    if (newMsg.senderId === 'me' && !isBrowserOnline) {
+      const onOnline = () => {
+        updateMsgStatus(convId, newMsg.id, isRecipientOnline && prefs.readReceipts ? 'read' : 'delivered')
+        window.removeEventListener('online', onOnline)
+      }
+      window.addEventListener('online', onOnline)
     }
   }
 
