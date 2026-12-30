@@ -103,8 +103,6 @@ html.warg-theme,
 html.warg-theme body,
 html.warg-theme #root,
 html.warg-theme button,
-html.warg-theme input,
-html.warg-theme textarea,
 html.warg-theme h1,
 html.warg-theme h2,
 html.warg-theme h3,
@@ -112,7 +110,16 @@ html.warg-theme h4 {
   font-family: 'Cinzel', Georgia, serif;
 }
 
-html.warg-theme .font-mono {
+/* Keep form inputs always crisp and legible in normal sans-serif */
+html.warg-theme input,
+html.warg-theme textarea,
+input,
+textarea {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}
+
+html.warg-theme .font-mono,
+.font-mono {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
 }
 
