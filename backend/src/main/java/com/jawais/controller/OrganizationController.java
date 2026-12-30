@@ -1,0 +1,36 @@
+package com.jawais.controller;
+
+import com.jawais.dto.CreateOrganizationRequest;
+import com.jawais.dto.OrganizationResponse;
+import com.jawais.service.OrganizationService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/organizations")
+public class OrganizationController {
+
+    private final OrganizationService organizationService;
+
+    public OrganizationController(OrganizationService organizationService) {
+        this.organizationService = organizationService;
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public OrganizationResponse create(@Valid @RequestBody CreateOrganizationRequest request) {
+        return organizationService.create(request);
+    }
+
+    @GetMapping("/{slug}")
+    public OrganizationResponse getBySlug(@PathVariable String slug) {
+        return organizationService.getBySlug(slug);
+    }
+}

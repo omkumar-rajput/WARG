@@ -1,0 +1,29 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: jawais-chat-backend
+
+  # Java 21 Virtual Threads: handles high concurrency without heavy OS thread overhead
+  threads:
+    virtual:
+      enabled: true
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/jawais}
+    username: ${DB_USERNAME:jawais}
+    password: ${DB_PASSWORD:jawais_dev_password}
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Flyway owns schema changes; Hibernate only validates that entities match SQL tables
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: true
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
