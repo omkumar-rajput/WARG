@@ -1,28 +1,28 @@
 /**
- * Clean WhatsApp-style tick status indicator with TWO complete full checkmarks:
- * - sent:      single subtle full checkmark
- * - delivered: double subtle full checkmarks
- * - read:      double solid dark-blue full checkmarks (--status-read)
+ * Authentic WhatsApp-style double-tick indicator with subtle neon cyan-blue read shift:
+ * - sent:      single subtle checkmark
+ * - delivered: double subtle checkmarks
+ * - read:      double WhatsApp cyan-blue checkmarks (#53bdeb) with a gentle glow
  */
-export default function ReadStatus({ status = 'read', size = 15 }) {
+export default function ReadStatus({ status = 'read', size = 16 }) {
   const isSent = status === 'sent'
   const isRead = status === 'read'
   const color = isRead ? 'var(--status-read)' : 'currentColor'
   const label = isRead ? 'Read' : isSent ? 'Sent' : 'Delivered'
 
+  const style = {
+    color,
+    filter: isRead ? 'var(--status-read-glow)' : undefined,
+  }
+
   if (isSent) {
     return (
-      <span
-        title={label}
-        aria-label="Message sent"
-        className="inline-flex shrink-0 items-center"
-        style={{ color }}
-      >
-        <svg viewBox="0 0 16 14" width={size} height={Math.round(size * 0.88)} fill="none">
+      <span title={label} aria-label="Message sent" className="inline-flex shrink-0 items-center" style={style}>
+        <svg viewBox="0 0 12 11" width={Math.round(size * 0.78)} height={Math.round(size * 0.72)} fill="none">
           <path
-            d="M2 7.5L6 11.5L14 2.5"
+            d="M11.1 1.6L4.5 9.2L1.2 5.9"
             stroke="currentColor"
-            strokeWidth="2.1"
+            strokeWidth="1.45"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
@@ -36,22 +36,21 @@ export default function ReadStatus({ status = 'read', size = 15 }) {
       title={label}
       aria-label={`Message ${label.toLowerCase()}`}
       className="inline-flex shrink-0 items-center"
-      style={{ color }}
+      style={style}
     >
-      <svg viewBox="0 0 24 14" width={Math.round(size * 1.45)} height={Math.round(size * 0.88)} fill="none">
-        {/* First complete checkmark */}
+      <svg viewBox="0 0 16 11" width={size} height={Math.round(size * 0.72)} fill="none">
+        {/* Authentic WhatsApp double-check geometry */}
         <path
-          d="M1.5 7.5L5.5 11.5L13.5 2.5"
+          d="M11.1 1.6L4.5 9.2L1.2 5.9"
           stroke="currentColor"
-          strokeWidth="2.1"
+          strokeWidth="1.45"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        {/* Second complete full checkmark */}
         <path
-          d="M9.5 7.5L13.5 11.5L21.5 2.5"
+          d="M14.8 1.6L8.2 9.2L6.6 7.6"
           stroke="currentColor"
-          strokeWidth="2.1"
+          strokeWidth="1.45"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
