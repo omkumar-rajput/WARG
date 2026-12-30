@@ -7,7 +7,6 @@ import {
   Mic,
   Play,
   Pause,
-  Info,
   Reply,
   Star,
   Trash2,
@@ -207,14 +206,6 @@ export default function ChatCanvas({
           >
             <Video className="h-4.5 w-4.5" />
           </button>
-          <button
-            onClick={onToggleInfo}
-            title="Chat Info"
-            className="flex h-9 w-9 items-center justify-center rounded-xl hover:bg-white/10 cursor-pointer"
-            style={{ color: infoOpen ? 'var(--accent)' : 'var(--text-secondary)' }}
-          >
-            <Info className="h-4.5 w-4.5" />
-          </button>
         </div>
       </header>
 
@@ -244,11 +235,13 @@ export default function ChatCanvas({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.95 }}
                   transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  onMouseEnter={() => setHoveredMsg(msg.id)}
-                  onMouseLeave={() => setHoveredMsg(null)}
                   className={`group relative flex items-end gap-2 ${isMe ? 'justify-end' : 'justify-start'}`}
                 >
-                  <div className={`relative max-w-[78%] sm:max-w-[65%] ${isMe ? 'items-end' : 'items-start'} flex flex-col`}>
+                  <div
+                    onMouseEnter={() => setHoveredMsg(msg.id)}
+                    onMouseLeave={() => setHoveredMsg(null)}
+                    className={`relative max-w-[78%] sm:max-w-[65%] ${isMe ? 'items-end' : 'items-start'} flex flex-col`}
+                  >
                     {/* Hover action bar */}
                     <AnimatePresence>
                       {isHovered && !isDeleted && (
