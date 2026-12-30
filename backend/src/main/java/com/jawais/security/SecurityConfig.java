@@ -37,6 +37,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/organizations").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/organizations/*").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
+                        // WebSocket upgrade is permitted; JWT is verified in StompJwtChannelInterceptor on STOMP CONNECT
+                        .requestMatchers("/ws/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)

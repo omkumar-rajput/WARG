@@ -7,6 +7,7 @@ import com.jawais.security.AuthenticatedUser;
 import com.jawais.service.MessageService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -24,9 +25,11 @@ import java.util.UUID;
 public class MessageController {
 
     private final MessageService messageService;
+    private final SimpMessagingTemplate messagingTemplate;
 
-    public MessageController(MessageService messageService) {
+    public MessageController(MessageService messageService, SimpMessagingTemplate messagingTemplate) {
         this.messageService = messageService;
+        this.messagingTemplate = messagingTemplate;
     }
 
     @PostMapping
@@ -36,7 +39,9 @@ public class MessageController {
             @PathVariable UUID conversationId,
             @Valid @RequestBody SendMessageRequest request
     ) {
-        return messageService.sendMessage(currentUser, conversationId, request.content());
+        MessageResponse saved = messageService.sendMessage(currentUser, conversationId, request.content());
+        messagingTemplate.convertAndSend("/topic/conversations/" + conversationId, saved);
+        return saved;
     }
 
     @GetMapping

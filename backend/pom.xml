@@ -41,6 +41,12 @@
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
 
+        <!-- WebSockets + STOMP messaging for real-time bidirectional chat -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-websocket</artifactId>
+        </dependency>
+
         <!-- Spring Security (BCrypt password hashing + stateless JWT filter chain) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
