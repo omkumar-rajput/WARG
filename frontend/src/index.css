@@ -26,7 +26,7 @@
   --bubble-in-border: rgba(255, 255, 255, 0.05);
   --bubble-out: #005c4b;
   --bubble-out-ink: #e9edef;
-  --status-read: #7dd3fc;
+  --status-read: #3b82f6;
 }
 
 /* Calm, minimal WhatsApp-inspired Light Mode */
@@ -46,7 +46,7 @@ html.light {
   --bubble-in-border: rgba(17, 27, 33, 0.07);
   --bubble-out: #d9fdd3;
   --bubble-out-ink: #111b21;
-  --status-read: #0284c7;
+  --status-read: #1d4ed8;
 }
 
 * {
