@@ -152,7 +152,12 @@ export default function ChatCanvas({
         className="relative z-20 flex h-[64px] shrink-0 items-center justify-between border-b px-4 backdrop-blur-xl"
         style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}
       >
-        <div className="flex items-center gap-3 min-w-0">
+        <button
+          type="button"
+          onClick={onToggleInfo}
+          title="View chat info"
+          className="flex items-center gap-3 min-w-0 rounded-xl px-2 py-1.5 -ml-2 text-left transition-colors hover:bg-white/5 cursor-pointer"
+        >
           <div className="relative shrink-0">
             <div
               className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold"
@@ -177,7 +182,7 @@ export default function ChatCanvas({
                   : conversation.subtitle}
             </p>
           </div>
-        </div>
+        </button>
 
         <div className="flex items-center gap-1">
           <button

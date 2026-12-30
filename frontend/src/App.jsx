@@ -57,7 +57,7 @@ export default function App() {
   const [blockedNames, setBlockedNames] = useState([])
   const [search, setSearch] = useState('')
   const [tab, setTab] = useState('all')
-  const [infoOpen, setInfoOpen] = useState(true)
+  const [infoOpen, setInfoOpen] = useState(false)
 
   const selectedConv = useMemo(
     () => conversations.find((c) => c.id === selectedId) || conversations[0] || null,
