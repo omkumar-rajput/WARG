@@ -53,7 +53,9 @@ spring:
 
 app:
   mail:
+    brevo-api-key: ${BREVO_API_KEY:}
     from: ${MAIL_FROM:${MAIL_USERNAME:noreply@warg.local}}
+    from-name: ${MAIL_FROM_NAME:WARG}
 
 jwt:
   # Override with a strong random secret in production (at least 32 bytes)
