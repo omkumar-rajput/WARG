@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion'
-import { Search, Plus, Pin, BellOff, Hash, Sparkles } from 'lucide-react'
+import { Search, Plus, Pin, BellOff, Sparkles } from 'lucide-react'
 import ReadStatus from './ReadStatus'
 
 const TABS = [
@@ -42,7 +42,7 @@ export default function ConversationList({
       <div className="flex items-center justify-between px-4 pt-5 pb-3">
         <div>
           <h1 className="text-xl font-extrabold tracking-tight flex items-center gap-2">
-            {mode === 'channels' ? 'Channels' : 'Messages'}
+            {mode === 'channels' ? 'Groups' : 'Messages'}
             <span
               className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
               style={{ background: 'rgb(var(--accent-rgb) / 0.16)', color: 'var(--accent)' }}
@@ -171,9 +171,6 @@ export default function ConversationList({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-1 truncate text-sm font-bold">
-                        {conv.type === 'GROUP' && (
-                          <Hash className="h-3.5 w-3.5 shrink-0 opacity-60" />
-                        )}
                         {conv.name}
                         {conv.pinned && (
                           <Pin className="h-3 w-3 shrink-0 opacity-50" />

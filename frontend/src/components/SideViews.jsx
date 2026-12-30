@@ -116,7 +116,7 @@ export function StarredView({ conversations }) {
           {starred.map((m) => (
             <div key={m.id} className="rounded-2xl border p-4" style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}>
               <div className="flex items-center justify-between text-xs mb-1.5" style={{ color: 'var(--text-muted)' }}>
-                <span className="font-semibold" style={{ color: 'var(--accent)' }}>{m.senderName} • #{m.chatName}</span>
+                <span className="font-semibold" style={{ color: 'var(--accent)' }}>{m.senderName} • {m.chatName}</span>
                 <span className="font-mono">{m.time}</span>
               </div>
               <p className="text-sm leading-relaxed">{m.content}</p>

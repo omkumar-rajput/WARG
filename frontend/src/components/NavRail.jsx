@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion'
 import {
   MessageSquare,
-  Hash,
+  MessagesSquare,
   Users,
   Star,
   User,
@@ -13,7 +13,7 @@ import {
 
 const NAV_ITEMS = [
   { id: 'chats', label: 'Chats', icon: MessageSquare },
-  { id: 'channels', label: 'Channels', icon: Hash },
+  { id: 'channels', label: 'Groups', icon: MessagesSquare },
   { id: 'contacts', label: 'Contacts', icon: Users },
   { id: 'starred', label: 'Starred', icon: Star },
 ]
