@@ -3,6 +3,7 @@ package com.jawais.websocket;
 import com.jawais.dto.ReadReceiptEvent;
 import com.jawais.dto.ReadReceiptRequest;
 import com.jawais.dto.TypingEvent;
+import com.jawais.pubsub.RedisEventPublisher;
 import com.jawais.security.AuthenticatedUser;
 import com.jawais.service.ConversationService;
 import jakarta.validation.Valid;
@@ -10,7 +11,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.stereotype.Controller;
 
@@ -23,16 +23,16 @@ import java.util.UUID;
 public class ChatEventController {
 
     private final ConversationService conversationService;
-    private final SimpMessagingTemplate messagingTemplate;
+    private final RedisEventPublisher eventPublisher;
     private final JdbcTemplate jdbcTemplate;
 
     public ChatEventController(
             ConversationService conversationService,
-            SimpMessagingTemplate messagingTemplate,
+            RedisEventPublisher eventPublisher,
             JdbcTemplate jdbcTemplate
     ) {
         this.conversationService = conversationService;
-        this.messagingTemplate = messagingTemplate;
+        this.eventPublisher = eventPublisher;
         this.jdbcTemplate = jdbcTemplate;
     }
 
@@ -51,7 +51,7 @@ public class ChatEventController {
 
         boolean isTyping = Boolean.TRUE.equals(payload.get("typing"));
         TypingEvent event = new TypingEvent(conversationId, currentUser.userId(), currentUser.email(), isTyping);
-        messagingTemplate.convertAndSend("/topic/conversations/" + conversationId + "/typing", event);
+        eventPublisher.publish("/topic/conversations/" + conversationId + "/typing", event);
     }
 
     // Upserts the member's last-read pointer in Postgres and broadcasts live read receipt
@@ -82,7 +82,7 @@ public class ChatEventController {
         );
 
         ReadReceiptEvent event = new ReadReceiptEvent(conversationId, currentUser.userId(), request.messageId(), now);
-        messagingTemplate.convertAndSend("/topic/conversations/" + conversationId + "/read", event);
+        eventPublisher.publish("/topic/conversations/" + conversationId + "/read", event);
     }
 
     private AuthenticatedUser extractUser(Principal principal) {

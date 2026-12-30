@@ -2,13 +2,13 @@ package com.jawais.websocket;
 
 import com.jawais.dto.MessageResponse;
 import com.jawais.dto.SendMessageRequest;
+import com.jawais.pubsub.RedisEventPublisher;
 import com.jawais.security.AuthenticatedUser;
 import com.jawais.service.MessageService;
 import jakarta.validation.Valid;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.stereotype.Controller;
 
@@ -19,11 +19,11 @@ import java.util.UUID;
 public class ChatWebSocketController {
 
     private final MessageService messageService;
-    private final SimpMessagingTemplate messagingTemplate;
+    private final RedisEventPublisher eventPublisher;
 
-    public ChatWebSocketController(MessageService messageService, SimpMessagingTemplate messagingTemplate) {
+    public ChatWebSocketController(MessageService messageService, RedisEventPublisher eventPublisher) {
         this.messageService = messageService;
-        this.messagingTemplate = messagingTemplate;
+        this.eventPublisher = eventPublisher;
     }
 
     @MessageMapping("/conversations/{conversationId}/send")
@@ -38,6 +38,6 @@ public class ChatWebSocketController {
         }
 
         MessageResponse saved = messageService.sendMessage(currentUser, conversationId, request.content());
-        messagingTemplate.convertAndSend("/topic/conversations/" + conversationId, saved);
+        eventPublisher.publish("/topic/conversations/" + conversationId, saved);
     }
 }

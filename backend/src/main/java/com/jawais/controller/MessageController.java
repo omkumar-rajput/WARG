@@ -3,11 +3,11 @@ package com.jawais.controller;
 import com.jawais.dto.MessagePageResponse;
 import com.jawais.dto.MessageResponse;
 import com.jawais.dto.SendMessageRequest;
+import com.jawais.pubsub.RedisEventPublisher;
 import com.jawais.security.AuthenticatedUser;
 import com.jawais.service.MessageService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,11 +25,11 @@ import java.util.UUID;
 public class MessageController {
 
     private final MessageService messageService;
-    private final SimpMessagingTemplate messagingTemplate;
+    private final RedisEventPublisher eventPublisher;
 
-    public MessageController(MessageService messageService, SimpMessagingTemplate messagingTemplate) {
+    public MessageController(MessageService messageService, RedisEventPublisher eventPublisher) {
         this.messageService = messageService;
-        this.messagingTemplate = messagingTemplate;
+        this.eventPublisher = eventPublisher;
     }
 
     @PostMapping
@@ -40,7 +40,7 @@ public class MessageController {
             @Valid @RequestBody SendMessageRequest request
     ) {
         MessageResponse saved = messageService.sendMessage(currentUser, conversationId, request.content());
-        messagingTemplate.convertAndSend("/topic/conversations/" + conversationId, saved);
+        eventPublisher.publish("/topic/conversations/" + conversationId, saved);
         return saved;
     }
 
