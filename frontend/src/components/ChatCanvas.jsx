@@ -375,10 +375,10 @@ export default function ChatCanvas({
                           {msg.kind === 'gif' && <div className="h-3.5" />}
 
                           <span
-                            className="absolute bottom-[3px] right-[8px] inline-flex items-center gap-1 whitespace-nowrap font-mono text-[10px] leading-none opacity-70 select-none pointer-events-none"
+                            className="absolute bottom-[3px] right-[8px] inline-flex items-center gap-1 whitespace-nowrap font-mono text-[10px] leading-none select-none pointer-events-none"
                           >
                             {msg.starred && <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />}
-                            <span>{msg.time}</span>
+                            <span className="opacity-70">{msg.time}</span>
                             {isMe && showReadReceipts && <ReadStatus status={msg.status} size={14} />}
                           </span>
                         </>
