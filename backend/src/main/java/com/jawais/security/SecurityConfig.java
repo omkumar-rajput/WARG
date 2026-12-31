@@ -1,5 +1,6 @@
 package com.jawais.security;
 
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -41,6 +42,9 @@ public class SecurityConfig {
                         })
                 )
                 .authorizeHttpRequests(auth -> auth
+                        // Allow internal error dispatches so real 4xx/5xx responses aren't masked as 401
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers("/error").permitAll()
                         // Workspace creation now requires OTP verification via /api/auth/found-workspace
                         .requestMatchers(HttpMethod.GET, "/api/organizations/*").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()

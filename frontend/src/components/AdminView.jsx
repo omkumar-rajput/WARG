@@ -46,6 +46,9 @@ export default function AdminView({ user, contacts, conversations, onRefresh }) 
     setError('')
     try {
       await api.adminRemoveMember(targetId)
+      setWorkspace((prev) =>
+        prev ? { ...prev, memberCount: Math.max(1, (prev.memberCount || 1) - 1) } : prev,
+      )
       await onRefresh()
     } catch (e) {
       setError(e.message)
