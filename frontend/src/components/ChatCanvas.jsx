@@ -32,7 +32,8 @@ import { QUICK_EMOJIS } from '../data/mockData'
 import EmojiGifPicker from './EmojiGifPicker'
 import ReadStatus from './ReadStatus'
 import { ImageMessageBubble, VoiceNoteBubble, ImageLightbox } from './MediaBubbles'
-import { compressImage, formatDurationMs, pickSupportedAudioMime } from '../lib/mediaUtils'
+import PhotoEditorModal from './PhotoEditorModal'
+import { formatDurationMs, pickSupportedAudioMime } from '../lib/mediaUtils'
 import { playVoiceStart, playVoiceStop } from '../lib/soundEngine'
 
 function VoiceCard({ duration }) {
@@ -122,6 +123,7 @@ export default function ChatCanvas({
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [lightboxImg, setLightboxImg] = useState(null)
+  const [pendingPhotoFile, setPendingPhotoFile] = useState(null)
 
   // Real voice note recording state (MediaRecorder + live AnalyserNode waveform)
   const [recording, setRecording] = useState(false)
@@ -333,13 +335,11 @@ export default function ChatCanvas({
     setPickerOpen(false)
   }
 
-  async function handleFileChange(e) {
+  function handleFileChange(e) {
     const rawFile = e.target.files?.[0]
     e.target.value = ''
     if (!rawFile || isBlocked) return
-    const compressed = await compressImage(rawFile)
-    const previewUrl = URL.createObjectURL(compressed)
-    onSendImage?.(compressed, previewUrl)
+    setPendingPhotoFile(rawFile)
   }
 
   const bgStyle = customWallpaperUrl
@@ -821,7 +821,14 @@ export default function ChatCanvas({
                           )}
 
                           {(msg.kind === 'image' || msg.msgType === 'IMAGE') && (
-                            <ImageMessageBubble msg={msg} onOpenLightbox={setLightboxImg} />
+                            <>
+                              <ImageMessageBubble msg={msg} onOpenLightbox={setLightboxImg} />
+                              {msg.content && msg.content !== '📷 Photo' && msg.content !== 'Photo' && (
+                                <p className="mt-1 px-0.5 text-[13.5px] leading-snug whitespace-pre-wrap">
+                                  {msg.content}
+                                </p>
+                              )}
+                            </>
                           )}
 
                           {msg.kind === 'gif' && msg.gif && (
@@ -1203,6 +1210,20 @@ export default function ChatCanvas({
           </>
         )}
       </div>
+
+      {/* WhatsApp-style Photo Preview & Editor before sending */}
+      <AnimatePresence>
+        {pendingPhotoFile && (
+          <PhotoEditorModal
+            file={pendingPhotoFile}
+            onCancel={() => setPendingPhotoFile(null)}
+            onSend={(editedFile, caption, localUrl) => {
+              setPendingPhotoFile(null)
+              onSendImage?.(editedFile, localUrl, caption)
+            }}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Full-screen Image Lightbox */}
       <ImageLightbox image={lightboxImg} onClose={() => setLightboxImg(null)} />

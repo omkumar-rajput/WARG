@@ -21,12 +21,14 @@ import java.util.UUID;
 @Service
 public class MessageMediaService {
 
-    private static final int MAX_BYTES = 5 * 1024 * 1024; // 5 MB cap
+    private static final int MAX_BYTES = 8 * 1024 * 1024; // 8 MB cap
     private static final Set<String> ALLOWED_IMAGE_TYPES = Set.of(
-            "image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"
+            "image/jpeg", "image/jpg", "image/pjpeg", "image/png", "image/webp", "image/gif", "image/heic", "image/heif", "image/avif"
     );
     private static final Set<String> ALLOWED_AUDIO_TYPES = Set.of(
-            "audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav", "audio/x-m4a", "audio/aac"
+            "audio/webm", "video/webm", "audio/ogg", "application/ogg", "audio/mp4", "video/mp4",
+            "audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/x-m4a", "audio/m4a",
+            "audio/aac", "audio/3gpp", "audio/flac", "audio/mp4a-latm"
     );
 
     private final ConversationService conversationService;
@@ -64,19 +66,31 @@ public class MessageMediaService {
             throw new IllegalArgumentException("Media file cannot be empty");
         }
         if (bytes.length > MAX_BYTES) {
-            throw new IllegalArgumentException("Media file exceeds the 5 MB limit");
+            throw new IllegalArgumentException("Media file exceeds the 8 MB limit");
         }
 
         String msgType = rawType == null ? "" : rawType.trim().toUpperCase();
         String baseMime = normalizeMime(rawMime);
 
         if ("IMAGE".equals(msgType)) {
+            if ("application/octet-stream".equals(baseMime)) {
+                baseMime = "image/jpeg";
+            }
             if (!ALLOWED_IMAGE_TYPES.contains(baseMime)) {
                 throw new IllegalArgumentException("Unsupported image format: " + baseMime);
             }
         } else if ("AUDIO".equals(msgType)) {
+            if ("application/octet-stream".equals(baseMime)) {
+                baseMime = "audio/webm";
+            }
             if (!ALLOWED_AUDIO_TYPES.contains(baseMime)) {
                 throw new IllegalArgumentException("Unsupported audio format: " + baseMime);
+            }
+            // Store webm audio containers as audio/webm so <audio> plays back reliably on all browsers
+            if ("video/webm".equals(baseMime)) {
+                baseMime = "audio/webm";
+            } else if ("video/mp4".equals(baseMime)) {
+                baseMime = "audio/mp4";
             }
         } else {
             throw new IllegalArgumentException("Unsupported media type: " + msgType);
@@ -89,7 +103,8 @@ public class MessageMediaService {
                 ? label.trim()
                 : ("IMAGE".equals(msgType) ? "Photo" : "Voice message");
 
-        Message saved = messageRepository.save(
+        // MUST flush messages row to PostgreSQL before inserting into message_media (FK constraint!)
+        Message saved = messageRepository.saveAndFlush(
                 new Message(conversation, sender, content, msgType, baseMime, durationMs)
         );
         jdbcTemplate.update(

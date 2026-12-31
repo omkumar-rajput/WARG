@@ -217,6 +217,7 @@ export default function App() {
   const [micMuted, setMicMuted] = useState(false)
   const [camOff, setCamOff] = useState(false)
   const [facingMode, setFacingMode] = useState('user')
+  const [remoteVideoFilter, setRemoteVideoFilter] = useState('none')
   const [callPolicy, setCallPolicy] = useState('ALLOWLIST')
   const [allowedCallerIds, setAllowedCallerIds] = useState([])
   const [canCallUserIds, setCanCallUserIds] = useState(() => new Set())
@@ -270,6 +271,7 @@ export default function App() {
     setRemoteStream(null)
     setMicMuted(false)
     setCamOff(false)
+    setRemoteVideoFilter('none')
   }, [stopCallAudio])
 
   const finishCallWithStatus = useCallback((statusLabel, delayMs = 1800) => {
@@ -433,6 +435,11 @@ export default function App() {
       return
     }
 
+    if (sigType === 'FILTER') {
+      if (data.reason) setRemoteVideoFilter(data.reason)
+      return
+    }
+
     if (sigType === 'ICE' && data.candidate) {
       if (pcRef.current && pcRef.current.remoteDescription) {
         try {
@@ -488,9 +495,15 @@ export default function App() {
     }
 
     try {
+      const videoConstraint =
+        callType === 'VIDEO'
+          ? isMobileRef.current
+            ? { facingMode: 'user' }
+            : { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }
+          : false
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: true,
-        video: callType === 'VIDEO' ? { facingMode: 'user' } : false,
+        video: videoConstraint,
       })
       localStreamRef.current = stream
       setLocalStream(stream)
@@ -550,9 +563,15 @@ export default function App() {
     unlockAudio()
     stopCallAudio()
     try {
+      const videoConstraint =
+        current.callType === 'VIDEO'
+          ? isMobileRef.current
+            ? { facingMode: 'user' }
+            : { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }
+          : false
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: true,
-        video: current.callType === 'VIDEO' ? { facingMode: 'user' } : false,
+        video: videoConstraint,
       })
       localStreamRef.current = stream
       setLocalStream(stream)
@@ -693,6 +712,19 @@ export default function App() {
       )
     }
   }, [])
+
+  const handleChangeCallFilter = useCallback((filterId) => {
+    const current = callRef.current
+    if (!current || !stompRef.current?.connected) return
+    sendCallSignal({
+      type: 'FILTER',
+      conversationId: current.conversationId,
+      targetUserId: current.peerUserId,
+      callId: current.callId,
+      callType: current.callType,
+      reason: filterId,
+    })
+  }, [sendCallSignal])
 
   const handleSwitchCamera = useCallback(async () => {
     const stream = localStreamRef.current
@@ -1661,7 +1693,7 @@ export default function App() {
           return { ...c, unread: 0, messages: nextMessages, lastMessageStatus: 'delivered' }
         }),
       )
-    } catch {
+    } catch (err) {
       setConversations((prev) =>
         prev.map((c) =>
           c.id === convId
@@ -1669,6 +1701,13 @@ export default function App() {
             : c,
         ),
       )
+      pushToast({
+        conversationId: convId,
+        title: 'Upload failed',
+        avatar: '!',
+        preview: err?.message || `Could not send ${type === 'IMAGE' ? 'photo' : 'voice note'}. Try again.`,
+        time: formatTime(),
+      })
     }
   }
 
@@ -1678,9 +1717,9 @@ export default function App() {
     }
   }
 
-  function handleSendImage(file, previewUrl) {
+  function handleSendImage(file, previewUrl, caption = '📷 Photo') {
     if (file instanceof File) {
-      sendMediaAttachment('IMAGE', file, '📷 Photo', null, previewUrl)
+      sendMediaAttachment('IMAGE', file, caption || '📷 Photo', null, previewUrl)
     }
   }
 
@@ -2109,6 +2148,7 @@ export default function App() {
         call={call}
         localStream={localStream}
         remoteStream={remoteStream}
+        remoteFilter={remoteVideoFilter}
         micMuted={micMuted}
         camOff={camOff}
         onAccept={handleAcceptCall}
@@ -2118,6 +2158,7 @@ export default function App() {
         onToggleCam={handleToggleCam}
         onSwitchCamera={handleSwitchCamera}
         onRequestCallPermission={handleRequestCallPermission}
+        onChangeFilter={handleChangeCallFilter}
       />
 
       {/* Live Call Permission Request Prompts (Allow / Ignore) */}
