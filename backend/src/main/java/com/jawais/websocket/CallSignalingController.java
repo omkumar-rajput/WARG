@@ -7,6 +7,7 @@ import com.jawais.presence.PresenceService;
 import com.jawais.pubsub.RedisEventPublisher;
 import com.jawais.repository.UserRepository;
 import com.jawais.security.AuthenticatedUser;
+import com.jawais.service.CallPermissionService;
 import com.jawais.service.ConversationService;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
@@ -28,17 +29,20 @@ public class CallSignalingController {
 
     private final ConversationService conversationService;
     private final PresenceService presenceService;
+    private final CallPermissionService callPermissionService;
     private final RedisEventPublisher eventPublisher;
     private final UserRepository userRepository;
 
     public CallSignalingController(
             ConversationService conversationService,
             PresenceService presenceService,
+            CallPermissionService callPermissionService,
             RedisEventPublisher eventPublisher,
             UserRepository userRepository
     ) {
         this.conversationService = conversationService;
         this.presenceService = presenceService;
+        this.callPermissionService = callPermissionService;
         this.eventPublisher = eventPublisher;
         this.userRepository = userRepository;
     }
@@ -66,8 +70,25 @@ public class CallSignalingController {
         String type = msg.type().trim().toUpperCase();
         String callType = "VIDEO".equalsIgnoreCase(msg.callType()) ? "VIDEO" : "AUDIO";
 
-        // Gate OFFER on live presence: if callee is offline, reply immediately — never ring!
+        // 1. Strict Call Privacy Gate FIRST (checked before presence so unapproved callers cannot probe online status)
         if ("OFFER".equals(type)) {
+            var permission = callPermissionService.checkCanCall(currentUser.userId(), msg.targetUserId());
+            if (!permission.allowed()) {
+                Map<String, Object> deniedPayload = new HashMap<>();
+                deniedPayload.put("type", "PERMISSION_DENIED");
+                deniedPayload.put("callId", msg.callId());
+                deniedPayload.put("callType", callType);
+                deniedPayload.put("fromUserId", msg.targetUserId());
+                deniedPayload.put("reason", permission.reason());
+                deniedPayload.put("canRequest", permission.canRequest());
+                eventPublisher.publishToUsers(
+                        List.of(currentUser.userId()),
+                        new RealtimeEvent("CALL", msg.conversationId(), deniedPayload)
+                );
+                return;
+            }
+
+            // 2. Live Presence Gate: if callee is offline, reply immediately — never ring!
             boolean calleeOnline = presenceService.isOnline(currentUser.organizationId(), msg.targetUserId());
             if (!calleeOnline) {
                 Map<String, Object> offlinePayload = new HashMap<>();

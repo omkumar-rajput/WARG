@@ -113,6 +113,15 @@ export const api = {
     }
   },
   onlineUsers: () => request('/api/presence/online'),
+  getCallPermissions: () => request('/api/call-permissions'),
+  updateCallPolicy: (policy) =>
+    request('/api/call-permissions/policy', { method: 'PUT', body: JSON.stringify({ policy }) }),
+  grantCallPermission: (userId) =>
+    request(`/api/call-permissions/${userId}`, { method: 'POST' }),
+  revokeCallPermission: (userId) =>
+    request(`/api/call-permissions/${userId}`, { method: 'DELETE' }),
+  requestCallPermission: (userId) =>
+    request(`/api/call-permissions/${userId}/request`, { method: 'POST' }),
   adminWorkspace: () => request('/api/admin/workspace'),
   adminRotateInvite: () => request('/api/admin/workspace/rotate-invite', { method: 'POST' }),
   adminUpdateRole: (userId, role) =>

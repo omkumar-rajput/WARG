@@ -44,6 +44,9 @@ public class User {
         this.role = role;
     }
 
+    @Column(name = "call_policy", nullable = false, length = 20)
+    private String callPolicy = "ALLOWLIST";
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -85,6 +88,14 @@ public class User {
 
     public Role getRole() {
         return role;
+    }
+
+    public String getCallPolicy() {
+        return callPolicy;
+    }
+
+    public void setCallPolicy(String callPolicy) {
+        this.callPolicy = callPolicy;
     }
 
     public Instant getCreatedAt() {

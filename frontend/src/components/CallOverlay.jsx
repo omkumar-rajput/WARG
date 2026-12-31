@@ -9,6 +9,8 @@ import {
   MicOff,
   RefreshCw,
   WifiOff,
+  Lock,
+  Check,
 } from 'lucide-react'
 
 function formatCallTime(seconds) {
@@ -29,6 +31,7 @@ export default function CallOverlay({
   onToggleMic,
   onToggleCam,
   onSwitchCamera,
+  onRequestCallPermission,
 }) {
   const localVideoRef = useRef(null)
   const remoteVideoRef = useRef(null)
@@ -82,13 +85,15 @@ export default function CallOverlay({
     connecting: 'Connecting...',
     connected: formatCallTime(elapsed),
     offline: 'Offline • Unable to ring',
+    permission_denied: call.reason || 'Approval required to call',
+    permission_sent: 'Call request sent',
     busy: 'Busy on another call',
     declined: 'Call declined',
     missed: 'No answer',
     ended: 'Call ended',
   }[call.status] || ''
 
-  const showTerminal = ['offline', 'busy', 'declined', 'missed', 'ended'].includes(call.status)
+  const showTerminal = ['offline', 'permission_denied', 'permission_sent', 'busy', 'declined', 'missed', 'ended'].includes(call.status)
 
   return (
     <AnimatePresence>
@@ -168,7 +173,11 @@ export default function CallOverlay({
                 className="relative flex h-28 w-28 items-center justify-center rounded-full border text-3xl font-bold shadow-2xl"
                 style={{
                   borderColor:
-                    call.status === 'offline' ? 'rgba(244,63,94,0.5)' : 'rgba(201,169,110,0.55)',
+                    call.status === 'offline'
+                      ? 'rgba(244,63,94,0.5)'
+                      : call.status === 'permission_denied' || call.status === 'permission_sent'
+                        ? 'rgba(201,169,110,0.6)'
+                        : 'rgba(201,169,110,0.55)',
                   background:
                     call.status === 'offline'
                       ? 'rgba(244,63,94,0.12)'
@@ -176,7 +185,15 @@ export default function CallOverlay({
                   color: call.status === 'offline' ? '#fda4af' : '#f3efe6',
                 }}
               >
-                {call.status === 'offline' ? <WifiOff className="h-10 w-10" /> : peerInitials}
+                {call.status === 'offline' ? (
+                  <WifiOff className="h-10 w-10" />
+                ) : call.status === 'permission_denied' ? (
+                  <Lock className="h-10 w-10 text-[#c9a96e]" />
+                ) : call.status === 'permission_sent' ? (
+                  <Check className="h-10 w-10 text-[#00a884]" />
+                ) : (
+                  peerInitials
+                )}
               </div>
             </div>
 
@@ -234,13 +251,24 @@ export default function CallOverlay({
               </button>
             </>
           ) : showTerminal ? (
-            <button
-              type="button"
-              onClick={onHangup}
-              className="rounded-full border border-white/20 bg-white/10 px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.18em] text-white backdrop-blur-md hover:bg-white/20 cursor-pointer"
-            >
-              Close
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              {call.status === 'permission_denied' && call.canRequest && (
+                <button
+                  type="button"
+                  onClick={() => onRequestCallPermission?.(call.peerUserId)}
+                  className="rounded-full bg-[#c9a96e] px-6 py-2.5 text-xs font-bold uppercase tracking-[0.18em] text-[#090a0d] shadow-lg transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+                >
+                  Request Permission
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onHangup}
+                className="rounded-full border border-white/20 bg-white/10 px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.18em] text-white backdrop-blur-md hover:bg-white/20 cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
           ) : (
             <div className="flex items-center gap-3.5 sm:gap-4 rounded-full border border-white/15 bg-black/50 px-5 py-3 shadow-2xl backdrop-blur-xl">
               <button

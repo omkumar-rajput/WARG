@@ -88,6 +88,11 @@ export default function SettingsView({
   onUnblockName,
   onOpenProfile,
   onLogout,
+  contacts = [],
+  callPolicy = 'ALLOWLIST',
+  allowedCallerIds = [],
+  onChangeCallPolicy,
+  onToggleCallPermission,
 }) {
   const [page, setPage] = useState('menu')
   const fileRef = useRef(null)
@@ -381,6 +386,87 @@ export default function SettingsView({
                     <ToggleRow checked={prefs.readReceipts} onChange={(v) => onUpdatePrefs({ readReceipts: v })} label="Read receipts" desc="If off, others won’t see when you’ve read their messages" />
                     <ToggleRow checked={prefs.typingIndicator} onChange={(v) => onUpdatePrefs({ typingIndicator: v })} label="Typing indicator" desc="Let others know while you are typing" />
                     <ToggleRow checked={prefs.showOnline} onChange={(v) => onUpdatePrefs({ showOnline: v })} label="Online visibility" desc="Show glowing green status when active" />
+                  </div>
+
+                  <div className="rounded-2xl border p-5 space-y-4" style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}>
+                    <div>
+                      <h3 className="text-sm font-semibold">Who can call me</h3>
+                      <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                        Control which workspace members are allowed to voice or video call you.
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {[
+                        { id: 'ALLOWLIST', label: 'Approved only', desc: 'Only members you allow' },
+                        { id: 'EVERYONE', label: 'Everyone', desc: 'All workspace members' },
+                        { id: 'NOBODY', label: 'No one', desc: 'Mute all incoming calls' },
+                      ].map((opt) => {
+                        const active = callPolicy === opt.id
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => onChangeCallPolicy?.(opt.id)}
+                            className="rounded-xl border p-3 text-left transition-colors cursor-pointer"
+                            style={{
+                              background: active ? 'rgb(var(--accent-rgb) / 0.14)' : 'var(--bg-surface)',
+                              borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                            }}
+                          >
+                            <p className="text-xs font-bold" style={{ color: active ? 'var(--accent)' : 'var(--text-primary)' }}>
+                              {opt.label}
+                            </p>
+                            <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                              {opt.desc}
+                            </p>
+                          </button>
+                        )
+                      })}
+                    </div>
+
+                    {callPolicy === 'ALLOWLIST' && (
+                      <div className="pt-2 border-t space-y-1" style={{ borderColor: 'var(--border-subtle)' }}>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider mb-2" style={{ color: 'var(--text-muted)' }}>
+                          Approved callers ({allowedCallerIds.length})
+                        </p>
+                        {contacts.length === 0 ? (
+                          <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                            No other members in your workspace yet.
+                          </p>
+                        ) : (
+                          contacts.map((c) => {
+                            const allowed = allowedCallerIds.includes(c.id)
+                            return (
+                              <div
+                                key={c.id}
+                                className="flex items-center justify-between gap-3 py-2 border-b last:border-b-0"
+                                style={{ borderColor: 'var(--border-subtle)' }}
+                              >
+                                <div className="min-w-0">
+                                  <p className="truncate text-sm font-medium">{c.name}</p>
+                                  <p className="truncate text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                                    {allowed ? 'Allowed to call you' : 'Cannot call you'}
+                                  </p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => onToggleCallPermission?.(c.id, !allowed)}
+                                  aria-pressed={allowed}
+                                  className="relative h-6 w-11 shrink-0 rounded-full transition-colors cursor-pointer"
+                                  style={{ background: allowed ? 'var(--accent)' : 'var(--bg-surface-hover)' }}
+                                >
+                                  <motion.span
+                                    animate={{ x: allowed ? 22 : 2 }}
+                                    transition={{ type: 'spring', stiffness: 500, damping: 32 }}
+                                    className="absolute top-1 left-0 h-4 w-4 rounded-full bg-white shadow"
+                                  />
+                                </button>
+                              </div>
+                            )
+                          })
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div className="rounded-2xl border p-5" style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}>

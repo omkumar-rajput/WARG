@@ -12,6 +12,7 @@ import {
   LogOut,
   Ban,
   Eraser,
+  Phone,
 } from 'lucide-react'
 import { ImageMessageBubble } from './MediaBubbles'
 
@@ -28,6 +29,9 @@ export default function InfoDrawer({
   onExitGroup,
   isBlocked,
   onToggleBlock,
+  allowCallFromPeer = false,
+  callPolicy = 'ALLOWLIST',
+  onToggleCallPermission,
 }) {
   const [muteMenuOpen, setMuteMenuOpen] = useState(false)
   const photoRef = useRef(null)
@@ -206,6 +210,54 @@ export default function InfoDrawer({
             </div>
           </div>
         </section>
+
+        {/* Call Privacy Permission (1:1 Direct chats only) */}
+        {conversation.type === 'DIRECT' && conversation.otherUserId && (
+          <section
+            className="flex items-center justify-between gap-4 rounded-2xl border p-5"
+            style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-subtle)' }}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                style={{ background: 'var(--bg-surface)', color: 'var(--accent)' }}
+              >
+                <Phone className="h-4.5 w-4.5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">Allow calls from {conversation.name}</p>
+                <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                  {callPolicy === 'NOBODY'
+                    ? 'All incoming calls are turned off in Privacy Settings'
+                    : callPolicy === 'EVERYONE'
+                      ? 'Everyone in your workspace can currently call you'
+                      : allowCallFromPeer
+                        ? 'Approved — can voice & video call you'
+                        : 'Blocked from ringing you until approved'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onToggleCallPermission?.(conversation.otherUserId, !allowCallFromPeer)}
+              disabled={callPolicy === 'NOBODY'}
+              aria-pressed={allowCallFromPeer}
+              className="relative h-6 w-11 shrink-0 rounded-full transition-colors cursor-pointer disabled:opacity-40"
+              style={{
+                background:
+                  allowCallFromPeer && callPolicy !== 'NOBODY'
+                    ? 'var(--accent)'
+                    : 'var(--bg-surface-hover)',
+              }}
+            >
+              <motion.span
+                animate={{ x: allowCallFromPeer && callPolicy !== 'NOBODY' ? 22 : 2 }}
+                transition={{ type: 'spring', stiffness: 500, damping: 32 }}
+                className="absolute top-1 left-0 h-4 w-4 rounded-full bg-white shadow"
+              />
+            </button>
+          </section>
+        )}
 
         {/* Shared Media */}
         <section

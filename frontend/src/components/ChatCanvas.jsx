@@ -92,6 +92,7 @@ export default function ChatCanvas({
   onSendVoice,
   onSendImage,
   onStartCall,
+  canCallPeer = true,
   soundsEnabled = true,
   onToggleReaction,
   onToggleStar,
@@ -433,20 +434,26 @@ export default function ChatCanvas({
               <button
                 type="button"
                 onClick={() => onStartCall?.('AUDIO')}
-                title={conversation.online ? 'Voice call' : 'User is offline'}
+                title={!canCallPeer ? 'Call permission required — tap to request' : conversation.online ? 'Voice call' : 'User is offline'}
                 aria-label="Voice call"
                 className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-                style={{ color: conversation.online ? 'var(--text-primary)' : 'var(--text-muted)' }}
+                style={{
+                  color: canCallPeer && conversation.online ? 'var(--text-primary)' : 'var(--text-muted)',
+                  opacity: canCallPeer ? 1 : 0.6,
+                }}
               >
                 <Phone className="h-4.5 w-4.5" />
               </button>
               <button
                 type="button"
                 onClick={() => onStartCall?.('VIDEO')}
-                title={conversation.online ? 'Video call' : 'User is offline'}
+                title={!canCallPeer ? 'Call permission required — tap to request' : conversation.online ? 'Video call' : 'User is offline'}
                 aria-label="Video call"
                 className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-                style={{ color: conversation.online ? 'var(--text-primary)' : 'var(--text-muted)' }}
+                style={{
+                  color: canCallPeer && conversation.online ? 'var(--text-primary)' : 'var(--text-muted)',
+                  opacity: canCallPeer ? 1 : 0.6,
+                }}
               >
                 <Video className="h-4.5 w-4.5" />
               </button>

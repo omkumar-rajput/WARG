@@ -210,13 +210,20 @@ export default function App() {
   const [newChatOpen, setNewChatOpen] = useState(false)
   const [toasts, setToasts] = useState([])
 
-  // Real WebRTC Audio / Video Call state
+  // Real WebRTC Audio / Video Call state + Call Privacy Permissions
   const [call, setCall] = useState(null)
   const [localStream, setLocalStream] = useState(null)
   const [remoteStream, setRemoteStream] = useState(null)
   const [micMuted, setMicMuted] = useState(false)
   const [camOff, setCamOff] = useState(false)
   const [facingMode, setFacingMode] = useState('user')
+  const [callPolicy, setCallPolicy] = useState('ALLOWLIST')
+  const [allowedCallerIds, setAllowedCallerIds] = useState([])
+  const [canCallUserIds, setCanCallUserIds] = useState(() => new Set())
+  const [callPermRequests, setCallPermRequests] = useState([])
+
+  const canCallUserIdsRef = useRef(canCallUserIds)
+  useEffect(() => { canCallUserIdsRef.current = canCallUserIds }, [canCallUserIds])
 
   const callRef = useRef(null)
   const pcRef = useRef(null)
@@ -372,6 +379,23 @@ export default function App() {
 
     if (!current || (data.callId && current.callId !== data.callId)) return
 
+    if (sigType === 'PERMISSION_DENIED') {
+      stopCallAudio()
+      teardownCallMedia()
+      if (prefsRef.current.sounds) playCallOffline()
+      setCall((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: 'permission_denied',
+              reason: data.reason || 'Call permission required',
+              canRequest: Boolean(data.canRequest),
+            }
+          : null,
+      )
+      return
+    }
+
     if (sigType === 'OFFLINE') {
       if (prefsRef.current.sounds) playCallOffline()
       finishCallWithStatus('offline', 2200)
@@ -429,7 +453,24 @@ export default function App() {
     const callId = `call-${crypto.randomUUID?.() || Date.now()}`
     const targetUserId = conv.otherUserId
 
-    // Instant client-side offline gate: NEVER ring an offline user
+    // 1. Client-side privacy check: show permission screen immediately without touching mic/camera
+    if (!canCallUserIdsRef.current.has(targetUserId)) {
+      setCall({
+        callId,
+        conversationId: conv.id,
+        peerUserId: targetUserId,
+        peerName: conv.name,
+        callType,
+        direction: 'out',
+        status: 'permission_denied',
+        reason: 'Approval required to call',
+        canRequest: true,
+      })
+      if (prefsRef.current.sounds) playCallOffline()
+      return
+    }
+
+    // 2. Instant client-side offline gate: NEVER ring an offline user
     if (!onlineIdsRef.current.has(targetUserId)) {
       const offlineCall = {
         callId,
@@ -573,7 +614,7 @@ export default function App() {
   const handleHangupCall = useCallback(() => {
     const current = callRef.current
     if (!current) return
-    if (['offline', 'busy', 'declined', 'missed', 'ended'].includes(current.status)) {
+    if (['offline', 'permission_denied', 'permission_sent', 'busy', 'declined', 'missed', 'ended'].includes(current.status)) {
       clearTimeout(callDismissRef.current)
       teardownCallMedia()
       setCall(null)
@@ -605,6 +646,53 @@ export default function App() {
     stream.getVideoTracks().forEach((t) => { t.enabled = !next })
     setCamOff(next)
   }, [camOff])
+
+  const handleChangeCallPolicy = useCallback(async (nextPolicy) => {
+    setCallPolicy(nextPolicy)
+    try {
+      await api.updateCallPolicy(nextPolicy)
+    } catch {
+      api.getCallPermissions().then((p) => p?.policy && setCallPolicy(p.policy)).catch(() => {})
+    }
+  }, [])
+
+  const handleToggleCallPermission = useCallback(async (targetUserId, allow) => {
+    setAllowedCallerIds((prev) =>
+      allow ? (prev.includes(targetUserId) ? prev : [...prev, targetUserId]) : prev.filter((id) => id !== targetUserId),
+    )
+    setCallPermRequests((prev) => prev.filter((r) => r.requesterId !== targetUserId))
+    try {
+      if (allow) await api.grantCallPermission(targetUserId)
+      else await api.revokeCallPermission(targetUserId)
+    } catch {
+      // Revert on failure
+      api.getCallPermissions()
+        .then((p) => {
+          if (p?.allowedCallerIds) setAllowedCallerIds(p.allowedCallerIds)
+        })
+        .catch(() => {})
+    }
+  }, [])
+
+  const handleRequestCallPermission = useCallback(async (targetUserId) => {
+    try {
+      await api.requestCallPermission(targetUserId)
+      setCall((prev) => (prev ? { ...prev, status: 'permission_sent', canRequest: false } : null))
+      clearTimeout(callDismissRef.current)
+      callDismissRef.current = setTimeout(() => setCall(null), 1800)
+    } catch (err) {
+      setCall((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: 'permission_denied',
+              reason: err.message || 'Calls are disabled by this user',
+              canRequest: false,
+            }
+          : null,
+      )
+    }
+  }, [])
 
   const handleSwitchCamera = useCallback(async () => {
     const stream = localStreamRef.current
@@ -888,11 +976,19 @@ export default function App() {
 
   // Load real workspace users, conversations, and Redis online presence
   const loadWorkspace = useCallback(async (me, activeToken) => {
-    const [usersList, convList, onlineList] = await Promise.all([
+    // Load real workspace users, conversations, call permissions, and Redis online presence
+    const [usersList, convList, onlineList, callPerms] = await Promise.all([
       api.listUsers().catch(() => []),
       api.listConversations().catch(() => []),
       api.onlineUsers().catch(() => []),
+      api.getCallPermissions().catch(() => null),
     ])
+
+    if (callPerms) {
+      setCallPolicy(callPerms.policy || 'ALLOWLIST')
+      setAllowedCallerIds(callPerms.allowedCallerIds || [])
+      setCanCallUserIds(new Set(callPerms.canCallUserIds || []))
+    }
 
     const onlineSet = new Set(onlineList)
     setOnlineIds(onlineSet)
@@ -1241,6 +1337,38 @@ export default function App() {
           return
         }
 
+        if (type === 'CALL_PERMISSION') {
+          if (data.ownerId) {
+            setCanCallUserIds((prev) => {
+              const next = new Set(prev)
+              if (data.canCall) next.add(data.ownerId)
+              else next.delete(data.ownerId)
+              return next
+            })
+            if (data.granted && data.ownerName) {
+              pushToast({
+                conversationId: null,
+                title: 'Call permission granted',
+                avatar: initials(data.ownerName),
+                preview: `${data.ownerName} allowed you to call them.`,
+                time: formatTime(),
+              })
+            }
+          }
+          return
+        }
+
+        if (type === 'CALL_PERMISSION_REQUEST') {
+          if (data.requesterId) {
+            if (prefsRef.current.sounds) playReceive(false)
+            setCallPermRequests((prev) => [
+              { requesterId: data.requesterId, requesterName: data.requesterName || 'Member' },
+              ...prev.filter((r) => r.requesterId !== data.requesterId),
+            ].slice(0, 3))
+          }
+          return
+        }
+
         if (type === 'TYPING') {
           if (data.userId === user.id) return
           if (data.typing) markUserOnlineInstant(data.userId)
@@ -1337,6 +1465,9 @@ export default function App() {
     setConversations([])
     setContacts([])
     setToasts([])
+    setCallPermRequests([])
+    setAllowedCallerIds([])
+    setCanCallUserIds(new Set())
     setSelectedId(null)
     setActiveView('chats')
   }
@@ -1843,6 +1974,9 @@ export default function App() {
                 onExitGroup={handleDeleteChat}
                 isBlocked={isSelectedBlocked}
                 onToggleBlock={handleToggleBlock}
+                allowCallFromPeer={Boolean(selectedConv.otherUserId && allowedCallerIds.includes(selectedConv.otherUserId))}
+                callPolicy={callPolicy}
+                onToggleCallPermission={handleToggleCallPermission}
               />
             ) : (
               <ChatCanvas
@@ -1866,6 +2000,10 @@ export default function App() {
                 onSendVoice={handleSendVoice}
                 onSendImage={handleSendImage}
                 onStartCall={handleStartCall}
+                canCallPeer={Boolean(
+                  selectedConv?.type !== 'DIRECT' ||
+                    (selectedConv?.otherUserId && canCallUserIds.has(selectedConv.otherUserId)),
+                )}
                 soundsEnabled={prefs.sounds}
                 onToggleReaction={handleToggleReaction}
                 onToggleStar={handleToggleStar}
@@ -1947,6 +2085,11 @@ export default function App() {
           onUnblockName={(name) => setBlockedNames((prev) => prev.filter((n) => n !== name))}
           onOpenProfile={() => setActiveView('profile')}
           onLogout={handleLogout}
+          contacts={contacts}
+          callPolicy={callPolicy}
+          allowedCallerIds={allowedCallerIds}
+          onChangeCallPolicy={handleChangeCallPolicy}
+          onToggleCallPermission={handleToggleCallPermission}
         />
       )}
 
@@ -1974,7 +2117,51 @@ export default function App() {
         onToggleMic={handleToggleMic}
         onToggleCam={handleToggleCam}
         onSwitchCamera={handleSwitchCamera}
+        onRequestCallPermission={handleRequestCallPermission}
       />
+
+      {/* Live Call Permission Request Prompts (Allow / Ignore) */}
+      <div className="pointer-events-none fixed left-3 right-3 sm:left-auto sm:right-3 bottom-20 sm:bottom-4 z-[70] flex sm:w-[320px] flex-col gap-2">
+        <AnimatePresence>
+          {callPermRequests.map((req) => (
+            <motion.div
+              key={req.requesterId}
+              initial={{ opacity: 0, y: 16, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 12, scale: 0.95 }}
+              className="pointer-events-auto rounded-2xl border p-3.5 shadow-2xl backdrop-blur-2xl"
+              style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-strong)' }}
+            >
+              <p className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
+                Call permission request
+              </p>
+              <p className="mt-0.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
+                <strong>{req.requesterName}</strong> wants permission to voice &amp; video call you.
+              </p>
+              <div className="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleToggleCallPermission(req.requesterId, true)}
+                  className="flex-1 rounded-xl py-2 text-xs font-bold cursor-pointer"
+                  style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+                >
+                  Allow
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCallPermRequests((prev) => prev.filter((r) => r.requesterId !== req.requesterId))
+                  }
+                  className="flex-1 rounded-xl py-2 text-xs font-semibold cursor-pointer"
+                  style={{ background: 'var(--bg-surface)', color: 'var(--text-secondary)' }}
+                >
+                  Ignore
+                </button>
+              </div>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
 
       {/* Live floating toast popups for incoming messages in non-active chats */}
       <div className="pointer-events-none fixed right-3 top-3 z-[60] flex w-[300px] max-w-[calc(100vw-24px)] flex-col gap-2">
@@ -1987,7 +2174,7 @@ export default function App() {
               exit={{ opacity: 0, y: -10, scale: 0.94 }}
               transition={{ type: 'spring', stiffness: 460, damping: 32 }}
               onClick={() => {
-                handleSelectConversation(toast.conversationId)
+                if (toast.conversationId) handleSelectConversation(toast.conversationId)
                 dismissToast(toast.id)
               }}
               className="pointer-events-auto flex items-start gap-2.5 rounded-2xl border p-3 shadow-2xl backdrop-blur-2xl cursor-pointer transition-transform hover:scale-[1.01]"
