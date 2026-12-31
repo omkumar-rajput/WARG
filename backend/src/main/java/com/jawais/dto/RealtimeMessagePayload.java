@@ -9,6 +9,10 @@ public record RealtimeMessagePayload(
         UUID senderId,
         String senderName,
         String content,
+        String msgType,
+        String mediaMime,
+        Integer mediaDurationMs,
+        String mediaUrl,
         Instant createdAt,
         String clientMsgId
 ) {
@@ -19,6 +23,10 @@ public record RealtimeMessagePayload(
                 m.senderId(),
                 m.senderName(),
                 m.content(),
+                m.msgType(),
+                m.mediaMime(),
+                m.mediaDurationMs(),
+                m.mediaUrl(),
                 m.createdAt(),
                 clientMsgId
         );

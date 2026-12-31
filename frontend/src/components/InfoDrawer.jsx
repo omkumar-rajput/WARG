@@ -13,6 +13,7 @@ import {
   Ban,
   Eraser,
 } from 'lucide-react'
+import { ImageMessageBubble } from './MediaBubbles'
 
 export default function InfoDrawer({
   conversation,
@@ -52,7 +53,7 @@ export default function InfoDrawer({
       ? 'Muted'
       : `Muted • ${Math.max(1, Math.ceil((conversation.mutedUntil - Date.now()) / (60 * 60 * 1000)))}h`
   const mediaMessages = conversation.messages.filter(
-    (m) => !m.deletedForEveryone && (m.kind === 'image' || m.kind === 'gif'),
+    (m) => !m.deletedForEveryone && (m.kind === 'image' || m.msgType === 'IMAGE' || m.kind === 'gif'),
   )
 
   return (
@@ -224,7 +225,11 @@ export default function InfoDrawer({
                   className="flex h-24 flex-col items-center justify-center rounded-xl p-2 text-center text-[11px] font-medium overflow-hidden"
                   style={{ background: 'var(--bg-surface)' }}
                 >
-                  {m.imageUrl ? (
+                  {m.msgType === 'IMAGE' || m.kind === 'image' ? (
+                    <div className="h-full w-full overflow-hidden rounded-lg">
+                      <ImageMessageBubble msg={m} />
+                    </div>
+                  ) : m.imageUrl ? (
                     <img src={m.imageUrl} alt={m.imageTitle} className="h-full w-full rounded-lg object-cover" />
                   ) : (
                     <>

@@ -31,6 +31,9 @@ import {
 import { QUICK_EMOJIS } from '../data/mockData'
 import EmojiGifPicker from './EmojiGifPicker'
 import ReadStatus from './ReadStatus'
+import { ImageMessageBubble, VoiceNoteBubble, ImageLightbox } from './MediaBubbles'
+import { compressImage, formatDurationMs, pickSupportedAudioMime } from '../lib/mediaUtils'
+import { playVoiceStart, playVoiceStop } from '../lib/soundEngine'
 
 function VoiceCard({ duration }) {
   const [playing, setPlaying] = useState(false)
@@ -88,6 +91,8 @@ export default function ChatCanvas({
   onSendGif,
   onSendVoice,
   onSendImage,
+  onStartCall,
+  soundsEnabled = true,
   onToggleReaction,
   onToggleStar,
   onDeleteMessage,
@@ -115,8 +120,123 @@ export default function ChatCanvas({
   const [muteSubmenu, setMuteSubmenu] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  const [lightboxImg, setLightboxImg] = useState(null)
+
+  // Real voice note recording state (MediaRecorder + live AnalyserNode waveform)
+  const [recording, setRecording] = useState(false)
+  const [recMs, setRecMs] = useState(0)
+  const [recBars, setRecBars] = useState(() => Array(20).fill(18))
+  const [recError, setRecError] = useState('')
+  const recorderRef = useRef(null)
+  const recChunksRef = useRef([])
+  const recStreamRef = useRef(null)
+  const recStartRef = useRef(0)
+  const recTimerRef = useRef(null)
+  const recCancelRef = useRef(false)
+  const recAudioCtxRef = useRef(null)
+  const recRafRef = useRef(null)
+
   const fileRef = useRef(null)
   const endRef = useRef(null)
+
+  function cleanupRecorder() {
+    clearInterval(recTimerRef.current)
+    recTimerRef.current = null
+    if (recRafRef.current) cancelAnimationFrame(recRafRef.current)
+    recRafRef.current = null
+    recStreamRef.current?.getTracks().forEach((t) => t.stop())
+    recStreamRef.current = null
+    recAudioCtxRef.current?.close?.().catch(() => {})
+    recAudioCtxRef.current = null
+    recorderRef.current = null
+    setRecording(false)
+    setRecMs(0)
+  }
+
+  async function startRecording() {
+    if (isBlocked || recording) return
+    setRecError('')
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      recStreamRef.current = stream
+      const mimeType = pickSupportedAudioMime()
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 24000 }) : new MediaRecorder(stream)
+      recChunksRef.current = []
+      recCancelRef.current = false
+      recStartRef.current = Date.now()
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) recChunksRef.current.push(ev.data)
+      }
+      recorder.onstop = () => {
+        const durationMs = Math.max(400, Date.now() - recStartRef.current)
+        const wasCancelled = recCancelRef.current
+        const finalMime = recorder.mimeType || mimeType || 'audio/webm'
+        const ext = finalMime.includes('mp4') ? 'm4a' : finalMime.includes('ogg') ? 'ogg' : 'webm'
+        const blob = new Blob(recChunksRef.current, { type: finalMime })
+        cleanupRecorder()
+        if (!wasCancelled && blob.size > 200) {
+          const file = new File([blob], `voice-${Date.now()}.${ext}`, { type: finalMime.split(';')[0] })
+          onSendVoice?.(file, durationMs)
+        }
+      }
+
+      // Live microphone waveform levels
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext
+        const actx = new AudioCtx()
+        recAudioCtxRef.current = actx
+        const src = actx.createMediaStreamSource(stream)
+        const analyser = actx.createAnalyser()
+        analyser.fftSize = 64
+        src.connect(analyser)
+        const buf = new Uint8Array(analyser.frequencyBinCount)
+        const pump = () => {
+          analyser.getByteFrequencyData(buf)
+          const next = Array.from({ length: 20 }, (_, i) => {
+            const val = buf[Math.floor((i / 20) * buf.length)] || 0
+            return Math.max(14, Math.min(100, Math.round((val / 255) * 100)))
+          })
+          setRecBars(next)
+          recRafRef.current = requestAnimationFrame(pump)
+        }
+        pump()
+      } catch {}
+
+      recorderRef.current = recorder
+      recorder.start(250)
+      setRecording(true)
+      setRecMs(0)
+      recTimerRef.current = setInterval(() => setRecMs(Date.now() - recStartRef.current), 200)
+      if (soundsEnabled) playVoiceStart()
+    } catch {
+      cleanupRecorder()
+      setRecError('Microphone permission denied')
+      setTimeout(() => setRecError(''), 3000)
+    }
+  }
+
+  function cancelRecording() {
+    recCancelRef.current = true
+    if (soundsEnabled) playVoiceStop()
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+      recorderRef.current.stop()
+    } else {
+      cleanupRecorder()
+    }
+  }
+
+  function finishAndSendRecording() {
+    recCancelRef.current = false
+    if (soundsEnabled) playVoiceStop()
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+      recorderRef.current.stop()
+    } else {
+      cleanupRecorder()
+    }
+  }
+
+  useEffect(() => () => cleanupRecorder(), [conversation?.id])
   const typingStopRef = useRef(null)
   const lastTypingPingRef = useRef(0)
   const isTypingActiveRef = useRef(false)
@@ -212,13 +332,13 @@ export default function ChatCanvas({
     setPickerOpen(false)
   }
 
-  function handleFileChange(e) {
-    const file = e.target.files?.[0]
-    if (!file || isBlocked) return
-    const reader = new FileReader()
-    reader.onload = () => onSendImage(file.name, reader.result)
-    reader.readAsDataURL(file)
+  async function handleFileChange(e) {
+    const rawFile = e.target.files?.[0]
     e.target.value = ''
+    if (!rawFile || isBlocked) return
+    const compressed = await compressImage(rawFile)
+    const previewUrl = URL.createObjectURL(compressed)
+    onSendImage?.(compressed, previewUrl)
   }
 
   const bgStyle = customWallpaperUrl
@@ -307,21 +427,31 @@ export default function ChatCanvas({
           </button>
         </div>
 
-        <div className="relative flex items-center gap-1">
-          <button
-            title="Voice call"
-            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-            style={{ color: 'var(--text-secondary)' }}
-          >
-            <Phone className="h-4.5 w-4.5" />
-          </button>
-          <button
-            title="Video call"
-            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-            style={{ color: 'var(--text-secondary)' }}
-          >
-            <Video className="h-4.5 w-4.5" />
-          </button>
+        <div className="relative flex items-center gap-0.5 sm:gap-1 shrink-0">
+          {conversation.type === 'DIRECT' && !isBlocked && (
+            <>
+              <button
+                type="button"
+                onClick={() => onStartCall?.('AUDIO')}
+                title={conversation.online ? 'Voice call' : 'User is offline'}
+                aria-label="Voice call"
+                className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                style={{ color: conversation.online ? 'var(--text-primary)' : 'var(--text-muted)' }}
+              >
+                <Phone className="h-4.5 w-4.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onStartCall?.('VIDEO')}
+                title={conversation.online ? 'Video call' : 'User is offline'}
+                aria-label="Video call"
+                className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                style={{ color: conversation.online ? 'var(--text-primary)' : 'var(--text-muted)' }}
+              >
+                <Video className="h-4.5 w-4.5" />
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -679,19 +809,12 @@ export default function ChatCanvas({
                             </div>
                           )}
 
-                          {msg.kind === 'voice' && <VoiceCard duration={msg.duration || '0:24'} />}
+                          {(msg.kind === 'voice' || msg.msgType === 'AUDIO') && (
+                            <VoiceNoteBubble msg={msg} isMe={isMe} />
+                          )}
 
-                          {msg.kind === 'image' && (
-                            <div className="mb-1.5 overflow-hidden rounded-lg">
-                              {msg.imageUrl ? (
-                                <img src={msg.imageUrl} alt={msg.imageTitle} className="max-h-60 w-full object-cover" />
-                              ) : (
-                                <div className="flex h-36 w-56 flex-col items-center justify-center rounded-lg p-3" style={{ background: 'rgba(0,0,0,0.18)' }}>
-                                  <ImageIcon className="h-7 w-7 opacity-70 mb-1" />
-                                  <span className="font-mono text-[11px] opacity-80">{msg.imageTitle}</span>
-                                </div>
-                              )}
-                            </div>
+                          {(msg.kind === 'image' || msg.msgType === 'IMAGE') && (
+                            <ImageMessageBubble msg={msg} onOpenLightbox={setLightboxImg} />
                           )}
 
                           {msg.kind === 'gif' && msg.gif && (
@@ -712,7 +835,7 @@ export default function ChatCanvas({
                             )
                           )}
 
-                          {msg.kind !== 'gif' && (
+                          {msg.kind !== 'gif' && msg.msgType !== 'IMAGE' && msg.msgType !== 'AUDIO' && msg.kind !== 'image' && msg.kind !== 'voice' && (
                             <p className="whitespace-pre-wrap leading-relaxed pb-[2px]">
                               <span>{msg.content}</span>
                               {/* Invisible inline spacer keeps text from overlapping the corner-pinned timestamp */}
@@ -723,7 +846,9 @@ export default function ChatCanvas({
                             </p>
                           )}
 
-                          {msg.kind === 'gif' && <div className="h-3.5" />}
+                          {(msg.kind === 'gif' || msg.msgType === 'IMAGE' || msg.msgType === 'AUDIO' || msg.kind === 'image' || msg.kind === 'voice') && (
+                            <div className="h-3.5" />
+                          )}
 
                           <span
                             className="absolute bottom-[3px] right-[8px] inline-flex items-center gap-1 whitespace-nowrap font-mono text-[10px] leading-none select-none pointer-events-none"
@@ -904,6 +1029,48 @@ export default function ChatCanvas({
               )}
             </AnimatePresence>
 
+            {recError && (
+              <p className="mb-1.5 text-center text-[11px] font-medium text-rose-400">{recError}</p>
+            )}
+
+            {recording ? (
+              <div
+                className="flex items-center gap-2.5 rounded-full border px-2 py-1.5 shadow-lg"
+                style={{ background: 'var(--bg-pane)', borderColor: 'var(--border-strong)' }}
+              >
+                <button
+                  type="button"
+                  onClick={cancelRecording}
+                  aria-label="Discard voice recording"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+                >
+                  <Trash2 className="h-4.5 w-4.5" />
+                </button>
+                <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-rose-500" />
+                <span className="shrink-0 font-mono text-xs font-semibold tabular-nums">
+                  {formatDurationMs(recMs)}
+                </span>
+                <div className="flex h-7 flex-1 items-center gap-[2.5px] overflow-hidden px-1">
+                  {recBars.map((h, i) => (
+                    <span
+                      key={i}
+                      className="flex-1 rounded-full transition-all duration-75"
+                      style={{ height: `${h}%`, background: 'var(--accent)' }}
+                    />
+                  ))}
+                </div>
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.9 }}
+                  onClick={finishAndSendRecording}
+                  aria-label="Send voice note"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-md cursor-pointer"
+                  style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+                >
+                  <Send className="h-4.5 w-4.5" />
+                </motion.button>
+              </div>
+            ) : (
             <form onSubmit={handleSend} className={`flex items-center ${isMobile ? 'gap-1.5' : 'gap-2'}`}>
               <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
               {isMobile ? (
@@ -1009,8 +1176,9 @@ export default function ChatCanvas({
               ) : (
                 <button
                   type="button"
-                  onClick={onSendVoice}
-                  title="Send voice note"
+                  onClick={startRecording}
+                  title="Record voice note"
+                  aria-label="Record voice note"
                   className={`flex shrink-0 items-center justify-center rounded-full cursor-pointer ${
                     isMobile ? 'h-11 w-11 shadow-md' : 'h-10 w-10 hover:bg-white/10'
                   }`}
@@ -1024,9 +1192,13 @@ export default function ChatCanvas({
                 </button>
               )}
             </form>
+            )}
           </>
         )}
       </div>
+
+      {/* Full-screen Image Lightbox */}
+      <ImageLightbox image={lightboxImg} onClose={() => setLightboxImg(null)} />
     </main>
   )
 }

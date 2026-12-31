@@ -32,6 +32,15 @@ public class Message {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
 
+    @Column(name = "msg_type", nullable = false, length = 16)
+    private String msgType = "TEXT";
+
+    @Column(name = "media_mime", length = 64)
+    private String mediaMime;
+
+    @Column(name = "media_duration_ms")
+    private Integer mediaDurationMs;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -43,6 +52,23 @@ public class Message {
         this.conversation = conversation;
         this.sender = sender;
         this.content = content;
+        this.msgType = "TEXT";
+    }
+
+    public Message(
+            Conversation conversation,
+            User sender,
+            String content,
+            String msgType,
+            String mediaMime,
+            Integer mediaDurationMs
+    ) {
+        this.conversation = conversation;
+        this.sender = sender;
+        this.content = content;
+        this.msgType = msgType != null ? msgType : "TEXT";
+        this.mediaMime = mediaMime;
+        this.mediaDurationMs = mediaDurationMs;
     }
 
     public UUID getId() {
@@ -59,6 +85,18 @@ public class Message {
 
     public String getContent() {
         return content;
+    }
+
+    public String getMsgType() {
+        return msgType;
+    }
+
+    public String getMediaMime() {
+        return mediaMime;
+    }
+
+    public Integer getMediaDurationMs() {
+        return mediaDurationMs;
     }
 
     public Instant getCreatedAt() {

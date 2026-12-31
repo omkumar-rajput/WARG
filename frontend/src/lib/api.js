@@ -60,6 +60,35 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(clientMsgId ? { content, clientMsgId } : { content }),
     }),
+  sendMedia: async (conversationId, { file, type, label, durationMs, clientMsgId }) => {
+    const token = getSavedToken()
+    const form = new FormData()
+    form.append('file', file)
+    form.append('type', type)
+    if (label) form.append('label', label)
+    if (durationMs != null) form.append('durationMs', String(Math.round(durationMs)))
+    if (clientMsgId) form.append('clientMsgId', clientMsgId)
+    const res = await fetch(`${API_BASE}/api/conversations/${conversationId}/messages/media`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: form,
+    })
+    const text = await res.text()
+    const data = text ? JSON.parse(text) : null
+    if (!res.ok) {
+      throw new Error(data?.error || `Media upload failed (${res.status})`)
+    }
+    return data
+  },
+  fetchMediaBlob: async (path) => {
+    const token = getSavedToken()
+    const url = path.startsWith('http') ? path : `${API_BASE}${path}`
+    const res = await fetch(url, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+    if (!res.ok) throw new Error(`Media load failed (${res.status})`)
+    return res.blob()
+  },
   sendTyping: (conversationId, typing) =>
     request(`/api/conversations/${conversationId}/typing`, {
       method: 'POST',

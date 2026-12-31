@@ -4,6 +4,17 @@ import { X } from 'lucide-react'
 import { ACCENT_THEMES, WALLPAPERS } from './data/mockData'
 import { createStompClient, api, getSavedToken, saveToken } from './lib/api'
 import { useIsMobile } from './lib/useIsMobile'
+import { primeMediaCache } from './lib/mediaUtils'
+import {
+  unlockAudio,
+  playSend,
+  playReceive,
+  startRingback,
+  startRingtone,
+  playCallOffline,
+  playCallConnected,
+  playCallEnd,
+} from './lib/soundEngine'
 import AuthPage from './components/AuthPage'
 import NavRail from './components/NavRail'
 import ConversationList from './components/ConversationList'
@@ -12,7 +23,15 @@ import InfoDrawer from './components/InfoDrawer'
 import SettingsView from './components/SettingsView'
 import NewChatModal from './components/NewChatModal'
 import AdminView from './components/AdminView'
+import CallOverlay from './components/CallOverlay'
 import { ContactsView, StarredView, ProfileView } from './components/SideViews'
+
+const RTC_CONFIG = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+  ],
+}
 
 function formatTime(isoOrNow) {
   const date = isoOrNow ? new Date(isoOrNow) : new Date()
@@ -58,13 +77,21 @@ function playMessageChime() {
 }
 
 function mapMessageFromApi(msg, currentUserId, defaultStatus = 'delivered') {
+  const msgType = (msg.msgType || 'TEXT').toUpperCase()
+  const kind = msgType === 'IMAGE' ? 'image' : msgType === 'AUDIO' ? 'voice' : undefined
   return {
     id: msg.id,
     clientMsgId: msg.clientMsgId || null,
     senderId: msg.senderId === currentUserId ? 'me' : msg.senderId,
     senderName: msg.senderName,
-    avatar: initials(msg.senderName),
     content: msg.content,
+    msgType,
+    kind,
+    mediaMime: msg.mediaMime || null,
+    mediaDurationMs: msg.mediaDurationMs || null,
+    mediaUrl: msg.mediaUrl || null,
+    localUrl: msg.localUrl || null,
+    avatar: initials(msg.senderName),
     time: formatTime(msg.createdAt),
     date: 'Today',
     status: defaultStatus,
@@ -182,6 +209,424 @@ export default function App() {
   const [infoOpen, setInfoOpen] = useState(false)
   const [newChatOpen, setNewChatOpen] = useState(false)
   const [toasts, setToasts] = useState([])
+
+  // Real WebRTC Audio / Video Call state
+  const [call, setCall] = useState(null)
+  const [localStream, setLocalStream] = useState(null)
+  const [remoteStream, setRemoteStream] = useState(null)
+  const [micMuted, setMicMuted] = useState(false)
+  const [camOff, setCamOff] = useState(false)
+  const [facingMode, setFacingMode] = useState('user')
+
+  const callRef = useRef(null)
+  const pcRef = useRef(null)
+  const localStreamRef = useRef(null)
+  const iceQueueRef = useRef([])
+  const stopRingRef = useRef(null)
+  const callTimeoutRef = useRef(null)
+  const callDismissRef = useRef(null)
+
+  useEffect(() => { callRef.current = call }, [call])
+
+  // Unlock Web Audio API on first user gesture so sounds & ringtones play seamlessly on phone & laptop
+  useEffect(() => {
+    const unlock = () => unlockAudio()
+    window.addEventListener('pointerdown', unlock, { once: true })
+    window.addEventListener('keydown', unlock, { once: true })
+    return () => {
+      window.removeEventListener('pointerdown', unlock)
+      window.removeEventListener('keydown', unlock)
+    }
+  }, [])
+
+  const stopCallAudio = useCallback(() => {
+    if (stopRingRef.current) {
+      stopRingRef.current()
+      stopRingRef.current = null
+    }
+    clearTimeout(callTimeoutRef.current)
+    callTimeoutRef.current = null
+  }, [])
+
+  const teardownCallMedia = useCallback(() => {
+    stopCallAudio()
+    if (pcRef.current) {
+      try { pcRef.current.close() } catch {}
+      pcRef.current = null
+    }
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach((t) => t.stop())
+      localStreamRef.current = null
+    }
+    iceQueueRef.current = []
+    setLocalStream(null)
+    setRemoteStream(null)
+    setMicMuted(false)
+    setCamOff(false)
+  }, [stopCallAudio])
+
+  const finishCallWithStatus = useCallback((statusLabel, delayMs = 1800) => {
+    teardownCallMedia()
+    clearTimeout(callDismissRef.current)
+    setCall((prev) => (prev ? { ...prev, status: statusLabel } : null))
+    callDismissRef.current = setTimeout(() => setCall(null), delayMs)
+  }, [teardownCallMedia])
+
+  const sendCallSignal = useCallback((payload) => {
+    if (!stompRef.current?.connected) return
+    stompRef.current.publish({
+      destination: '/app/calls/signal',
+      body: JSON.stringify(payload),
+    })
+  }, [])
+
+  const buildPeerConnection = useCallback((callId, conversationId, targetUserId, callType) => {
+    const pc = new RTCPeerConnection(RTC_CONFIG)
+    const inbound = new MediaStream()
+    setRemoteStream(inbound)
+
+    pc.ontrack = (ev) => {
+      ev.streams[0]?.getTracks().forEach((track) => inbound.addTrack(track))
+      if (!ev.streams.length && ev.track) inbound.addTrack(ev.track)
+      setRemoteStream(new MediaStream(inbound.getTracks()))
+    }
+
+    pc.onicecandidate = (ev) => {
+      if (ev.candidate) {
+        sendCallSignal({
+          type: 'ICE',
+          conversationId,
+          targetUserId,
+          callId,
+          callType,
+          candidate: ev.candidate.toJSON(),
+        })
+      }
+    }
+
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
+        if (callRef.current?.callId === callId) {
+          if (prefsRef.current.sounds) playCallEnd()
+          finishCallWithStatus('ended', 1200)
+        }
+      }
+    }
+
+    pcRef.current = pc
+    return pc
+  }, [sendCallSignal, finishCallWithStatus])
+
+  const flushIceQueue = useCallback(async () => {
+    const pc = pcRef.current
+    if (!pc || !pc.remoteDescription) return
+    const pending = [...iceQueueRef.current]
+    iceQueueRef.current = []
+    for (const c of pending) {
+      try {
+        await pc.addIceCandidate(new RTCIceCandidate(c))
+      } catch {}
+    }
+  }, [])
+
+  const handleIncomingCallSignal = useCallback(async (conversationId, data) => {
+    const sigType = (data.type || '').toUpperCase()
+    const current = callRef.current
+
+    if (sigType === 'OFFER') {
+      // Already on another call -> reply BUSY
+      if (current && !['offline', 'busy', 'declined', 'missed', 'ended'].includes(current.status)) {
+        sendCallSignal({
+          type: 'BUSY',
+          conversationId,
+          targetUserId: data.fromUserId,
+          callId: data.callId,
+          callType: data.callType,
+        })
+        return
+      }
+      clearTimeout(callDismissRef.current)
+      stopCallAudio()
+      iceQueueRef.current = []
+      const incoming = {
+        callId: data.callId,
+        conversationId,
+        peerUserId: data.fromUserId,
+        peerName: data.fromName || 'Incoming caller',
+        callType: data.callType || 'AUDIO',
+        direction: 'in',
+        status: 'incoming',
+        offerSdp: data.sdp,
+      }
+      setCall(incoming)
+      callRef.current = incoming
+      if (prefsRef.current.sounds) stopRingRef.current = startRingtone()
+      callTimeoutRef.current = setTimeout(() => {
+        if (callRef.current?.callId === data.callId && callRef.current?.status === 'incoming') {
+          if (prefsRef.current.sounds) playCallEnd()
+          finishCallWithStatus('missed', 1500)
+        }
+      }, 35000)
+      return
+    }
+
+    if (!current || (data.callId && current.callId !== data.callId)) return
+
+    if (sigType === 'OFFLINE') {
+      if (prefsRef.current.sounds) playCallOffline()
+      finishCallWithStatus('offline', 2200)
+      return
+    }
+
+    if (sigType === 'BUSY') {
+      if (prefsRef.current.sounds) playCallOffline()
+      finishCallWithStatus('busy', 2200)
+      return
+    }
+
+    if (sigType === 'REJECT') {
+      if (prefsRef.current.sounds) playCallEnd()
+      finishCallWithStatus('declined', 1600)
+      return
+    }
+
+    if (sigType === 'END' || sigType === 'CANCEL') {
+      if (prefsRef.current.sounds) playCallEnd()
+      finishCallWithStatus('ended', 1200)
+      return
+    }
+
+    if (sigType === 'ANSWER' && pcRef.current && data.sdp) {
+      stopCallAudio()
+      try {
+        await pcRef.current.setRemoteDescription(new RTCSessionDescription(data.sdp))
+        await flushIceQueue()
+        setCall((prev) => (prev ? { ...prev, status: 'connected', connectedAt: Date.now() } : null))
+        if (prefsRef.current.sounds) playCallConnected()
+      } catch {
+        finishCallWithStatus('ended', 1200)
+      }
+      return
+    }
+
+    if (sigType === 'ICE' && data.candidate) {
+      if (pcRef.current && pcRef.current.remoteDescription) {
+        try {
+          await pcRef.current.addIceCandidate(new RTCIceCandidate(data.candidate))
+        } catch {}
+      } else {
+        iceQueueRef.current.push(data.candidate)
+      }
+    }
+  }, [sendCallSignal, stopCallAudio, finishCallWithStatus, flushIceQueue])
+
+  const handleStartCall = useCallback(async (callType = 'AUDIO') => {
+    const conv = conversationsRef.current.find((c) => c.id === selectedIdRef.current)
+    if (!conv || conv.type !== 'DIRECT' || !conv.otherUserId) return
+
+    unlockAudio()
+    clearTimeout(callDismissRef.current)
+    const callId = `call-${crypto.randomUUID?.() || Date.now()}`
+    const targetUserId = conv.otherUserId
+
+    // Instant client-side offline gate: NEVER ring an offline user
+    if (!onlineIdsRef.current.has(targetUserId)) {
+      const offlineCall = {
+        callId,
+        conversationId: conv.id,
+        peerUserId: targetUserId,
+        peerName: conv.name,
+        callType,
+        direction: 'out',
+        status: 'offline',
+      }
+      setCall(offlineCall)
+      if (prefsRef.current.sounds) playCallOffline()
+      callDismissRef.current = setTimeout(() => setCall(null), 2200)
+      return
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: callType === 'VIDEO' ? { facingMode: 'user' } : false,
+      })
+      localStreamRef.current = stream
+      setLocalStream(stream)
+      setFacingMode('user')
+      setMicMuted(false)
+      setCamOff(false)
+
+      const outgoing = {
+        callId,
+        conversationId: conv.id,
+        peerUserId: targetUserId,
+        peerName: conv.name,
+        callType,
+        direction: 'out',
+        status: 'outgoing',
+      }
+      setCall(outgoing)
+      callRef.current = outgoing
+      if (prefsRef.current.sounds) stopRingRef.current = startRingback()
+
+      const pc = buildPeerConnection(callId, conv.id, targetUserId, callType)
+      stream.getTracks().forEach((track) => pc.addTrack(track, stream))
+
+      const offer = await pc.createOffer()
+      await pc.setLocalDescription(offer)
+
+      sendCallSignal({
+        type: 'OFFER',
+        conversationId: conv.id,
+        targetUserId,
+        callId,
+        callType,
+        sdp: offer,
+      })
+
+      callTimeoutRef.current = setTimeout(() => {
+        if (callRef.current?.callId === callId && callRef.current?.status === 'outgoing') {
+          sendCallSignal({
+            type: 'CANCEL',
+            conversationId: conv.id,
+            targetUserId,
+            callId,
+            callType,
+          })
+          if (prefsRef.current.sounds) playCallEnd()
+          finishCallWithStatus('missed', 1600)
+        }
+      }, 35000)
+    } catch {
+      finishCallWithStatus('ended', 1200)
+    }
+  }, [buildPeerConnection, sendCallSignal, finishCallWithStatus])
+
+  const handleAcceptCall = useCallback(async () => {
+    const current = callRef.current
+    if (!current || current.status !== 'incoming') return
+    unlockAudio()
+    stopCallAudio()
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: current.callType === 'VIDEO' ? { facingMode: 'user' } : false,
+      })
+      localStreamRef.current = stream
+      setLocalStream(stream)
+      setFacingMode('user')
+      setMicMuted(false)
+      setCamOff(false)
+
+      const pc = buildPeerConnection(
+        current.callId,
+        current.conversationId,
+        current.peerUserId,
+        current.callType,
+      )
+      stream.getTracks().forEach((track) => pc.addTrack(track, stream))
+
+      await pc.setRemoteDescription(new RTCSessionDescription(current.offerSdp))
+      await flushIceQueue()
+
+      const answer = await pc.createAnswer()
+      await pc.setLocalDescription(answer)
+
+      sendCallSignal({
+        type: 'ANSWER',
+        conversationId: current.conversationId,
+        targetUserId: current.peerUserId,
+        callId: current.callId,
+        callType: current.callType,
+        sdp: answer,
+      })
+
+      setCall((prev) => (prev ? { ...prev, status: 'connected', connectedAt: Date.now() } : null))
+      if (prefsRef.current.sounds) playCallConnected()
+    } catch {
+      sendCallSignal({
+        type: 'REJECT',
+        conversationId: current.conversationId,
+        targetUserId: current.peerUserId,
+        callId: current.callId,
+        callType: current.callType,
+      })
+      finishCallWithStatus('ended', 1200)
+    }
+  }, [stopCallAudio, buildPeerConnection, flushIceQueue, sendCallSignal, finishCallWithStatus])
+
+  const handleDeclineCall = useCallback(() => {
+    const current = callRef.current
+    if (!current) return
+    sendCallSignal({
+      type: 'REJECT',
+      conversationId: current.conversationId,
+      targetUserId: current.peerUserId,
+      callId: current.callId,
+      callType: current.callType,
+    })
+    if (prefsRef.current.sounds) playCallEnd()
+    finishCallWithStatus('declined', 1000)
+  }, [sendCallSignal, finishCallWithStatus])
+
+  const handleHangupCall = useCallback(() => {
+    const current = callRef.current
+    if (!current) return
+    if (['offline', 'busy', 'declined', 'missed', 'ended'].includes(current.status)) {
+      clearTimeout(callDismissRef.current)
+      teardownCallMedia()
+      setCall(null)
+      return
+    }
+    sendCallSignal({
+      type: current.status === 'outgoing' ? 'CANCEL' : 'END',
+      conversationId: current.conversationId,
+      targetUserId: current.peerUserId,
+      callId: current.callId,
+      callType: current.callType,
+    })
+    if (prefsRef.current.sounds) playCallEnd()
+    finishCallWithStatus('ended', 900)
+  }, [sendCallSignal, teardownCallMedia, finishCallWithStatus])
+
+  const handleToggleMic = useCallback(() => {
+    const stream = localStreamRef.current
+    if (!stream) return
+    const next = !micMuted
+    stream.getAudioTracks().forEach((t) => { t.enabled = !next })
+    setMicMuted(next)
+  }, [micMuted])
+
+  const handleToggleCam = useCallback(() => {
+    const stream = localStreamRef.current
+    if (!stream) return
+    const next = !camOff
+    stream.getVideoTracks().forEach((t) => { t.enabled = !next })
+    setCamOff(next)
+  }, [camOff])
+
+  const handleSwitchCamera = useCallback(async () => {
+    const stream = localStreamRef.current
+    const pc = pcRef.current
+    if (!stream || !pc) return
+    const nextFacing = facingMode === 'user' ? 'environment' : 'user'
+    try {
+      const nextStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: nextFacing },
+      })
+      const newTrack = nextStream.getVideoTracks()[0]
+      const sender = pc.getSenders().find((s) => s.track?.kind === 'video')
+      if (sender && newTrack) await sender.replaceTrack(newTrack)
+      stream.getVideoTracks().forEach((t) => {
+        t.stop()
+        stream.removeTrack(t)
+      })
+      stream.addTrack(newTrack)
+      setLocalStream(new MediaStream(stream.getTracks()))
+      setFacingMode(nextFacing)
+    } catch {}
+  }, [facingMode])
 
   const stompRef = useRef(null)
   const userSubRef = useRef(null)
@@ -740,7 +1185,13 @@ export default function App() {
                   : -1
                 if (optIdx >= 0) {
                   nextMessages = nextMessages.map((m, i) =>
-                    i === optIdx ? { ...mapped, status: m.status === 'read' ? 'read' : 'delivered' } : m,
+                    i === optIdx
+                      ? {
+                          ...mapped,
+                          localUrl: m.localUrl || mapped.localUrl,
+                          status: m.status === 'read' ? 'read' : 'delivered',
+                        }
+                      : m,
                   )
                 } else {
                   nextMessages = [...nextMessages, mapped]
@@ -759,27 +1210,34 @@ export default function App() {
             }),
           )
 
-          if (!isFromMe) {
-            if (isViewingThisChat) {
-              emitReadReceipt(conversationId, mapped.id)
-            } else {
-              const targetConv = conversationsRef.current.find((c) => c.id === conversationId)
-              const muted = isConvMuted(targetConv)
-              const blocked = targetConv && blockedNamesRef.current.includes(targetConv.name)
-              if (!muted && !blocked) {
-                if (prefsRef.current.sounds) playMessageChime()
-                if (prefsRef.current.desktopAlerts) {
-                  pushToast({
-                    conversationId,
-                    title: targetConv?.name || data.senderName || 'New message',
-                    avatar: targetConv?.avatar || initials(data.senderName),
-                    preview: prefsRef.current.showPreview ? mapped.content : 'New message',
-                    time: mapped.time,
-                  })
+              if (!isFromMe) {
+                if (isViewingThisChat) {
+                  emitReadReceipt(conversationId, mapped.id)
+                  if (prefsRef.current.sounds) playReceive(true)
+                } else {
+                  const targetConv = conversationsRef.current.find((c) => c.id === conversationId)
+                  const muted = isConvMuted(targetConv)
+                  const blocked = targetConv && blockedNamesRef.current.includes(targetConv.name)
+                  if (!muted && !blocked) {
+                    if (prefsRef.current.sounds) playReceive(false)
+                    if (prefsRef.current.desktopAlerts) {
+                      const previewText = mapped.msgType === 'IMAGE' ? 'Photo' : mapped.msgType === 'AUDIO' ? 'Voice message' : mapped.content
+                      pushToast({
+                        conversationId,
+                        title: targetConv?.name || data.senderName || 'New message',
+                        avatar: targetConv?.avatar || initials(data.senderName),
+                        preview: prefsRef.current.showPreview ? previewText : 'New message',
+                        time: mapped.time,
+                      })
+                    }
+                  }
                 }
               }
-            }
-          }
+          return
+        }
+
+        if (type === 'CALL') {
+          handleIncomingCallSignal(conversationId, data)
           return
         }
 
@@ -835,7 +1293,7 @@ export default function App() {
       userSubRef.current?.unsubscribe()
       presenceSubRef.current?.unsubscribe()
     }
-  }, [user, stompConnected, refreshConversations, emitReadReceipt, markUserOnlineInstant, applyPresenceUpdate, setTypingState, pushToast])
+  }, [user, stompConnected, refreshConversations, emitReadReceipt, markUserOnlineInstant, applyPresenceUpdate, setTypingState, pushToast, handleIncomingCallSignal])
 
   useEffect(() => {
     return () => {
@@ -860,6 +1318,8 @@ export default function App() {
   }
 
   function handleLogout() {
+    teardownCallMedia()
+    setCall(null)
     if (stompRef.current?.connected) {
       try {
         stompRef.current.publish({ destination: '/app/presence/offline' })
@@ -958,6 +1418,8 @@ export default function App() {
       ),
     )
 
+    if (prefsRef.current.sounds) playSend()
+
     // Primary path: send over already-open STOMP WebSocket (zero HTTP preflight / handshake)
     if (stompRef.current?.connected) {
       stompRef.current.publish({
@@ -1006,12 +1468,89 @@ export default function App() {
     handleSendMessage(gif.url || gif.title)
   }
 
-  function handleSendVoice() {
-    handleSendMessage('🎤 Voice note')
+  async function sendMediaAttachment(type, file, label, durationMs = null, previewUrl = null) {
+    if (!selectedConv || !user || !file) return
+    const convId = selectedConv.id
+    const clientMsgId = `tmp-${crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`}`
+    const localUrl = previewUrl || URL.createObjectURL(file)
+    const nowMs = Date.now()
+    const nowTime = formatTime(new Date(nowMs).toISOString())
+    const kind = type === 'IMAGE' ? 'image' : 'voice'
+
+    const optimisticMsg = {
+      id: clientMsgId,
+      clientMsgId,
+      senderId: 'me',
+      senderName: user.displayName,
+      avatar: user.avatar || initials(user.displayName),
+      content: label,
+      msgType: type,
+      kind,
+      mediaMime: file.type,
+      mediaDurationMs: durationMs,
+      localUrl,
+      time: nowTime,
+      date: 'Today',
+      status: 'sending',
+      reactions: {},
+    }
+
+    setConversations((prev) =>
+      prev.map((c) =>
+        c.id === convId
+          ? {
+              ...c,
+              unread: 0,
+              messages: [...(c.messages || []), optimisticMsg],
+              lastMessage: type === 'IMAGE' ? '📷 Photo' : '🎤 Voice message',
+              lastMessageIsMe: true,
+              lastMessageStatus: 'sending',
+              lastMessageTime: nowTime,
+              lastMessageAt: nowMs,
+            }
+          : c,
+      ),
+    )
+
+    if (prefsRef.current.sounds) playSend()
+
+    try {
+      const saved = await api.sendMedia(convId, { file, type, label, durationMs, clientMsgId })
+      if (saved.mediaUrl) primeMediaCache(saved.mediaUrl, localUrl)
+      const mapped = mapMessageFromApi({ ...saved, clientMsgId, localUrl }, user.id, 'delivered')
+      setConversations((prev) =>
+        prev.map((c) => {
+          if (c.id !== convId) return c
+          if (c.messages.some((m) => m.id === mapped.id)) {
+            return { ...c, messages: c.messages.filter((m) => m.clientMsgId !== clientMsgId) }
+          }
+          const idx = c.messages.findIndex((m) => m.clientMsgId === clientMsgId)
+          const nextMessages =
+            idx >= 0 ? c.messages.map((m, i) => (i === idx ? mapped : m)) : [...c.messages, mapped]
+          return { ...c, unread: 0, messages: nextMessages, lastMessageStatus: 'delivered' }
+        }),
+      )
+    } catch {
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === convId
+            ? { ...c, messages: (c.messages || []).filter((m) => m.clientMsgId !== clientMsgId) }
+            : c,
+        ),
+      )
+    }
   }
 
-  function handleSendImage(imageTitle) {
-    handleSendMessage(`🖼️ ${imageTitle}`)
+  function handleSendVoice(file, durationMs) {
+    if (file instanceof File) {
+      sendMediaAttachment('AUDIO', file, '🎤 Voice message', durationMs)
+    }
+  }
+
+  function handleSendImage(file, previewUrl) {
+    if (file instanceof File) {
+      sendMediaAttachment('IMAGE', file, '📷 Photo', null, previewUrl)
+    }
   }
 
   function handleToggleReaction(msgId, emoji) {
@@ -1326,6 +1865,8 @@ export default function App() {
                 onSendGif={handleSendGif}
                 onSendVoice={handleSendVoice}
                 onSendImage={handleSendImage}
+                onStartCall={handleStartCall}
+                soundsEnabled={prefs.sounds}
                 onToggleReaction={handleToggleReaction}
                 onToggleStar={handleToggleStar}
                 onDeleteMessage={handleDeleteMessage}
@@ -1419,6 +1960,21 @@ export default function App() {
           />
         )}
       </AnimatePresence>
+
+      {/* Luxury Audio & Video Call Overlay */}
+      <CallOverlay
+        call={call}
+        localStream={localStream}
+        remoteStream={remoteStream}
+        micMuted={micMuted}
+        camOff={camOff}
+        onAccept={handleAcceptCall}
+        onDecline={handleDeclineCall}
+        onHangup={handleHangupCall}
+        onToggleMic={handleToggleMic}
+        onToggleCam={handleToggleCam}
+        onSwitchCamera={handleSwitchCamera}
+      />
 
       {/* Live floating toast popups for incoming messages in non-active chats */}
       <div className="pointer-events-none fixed right-3 top-3 z-[60] flex w-[300px] max-w-[calc(100vw-24px)] flex-col gap-2">

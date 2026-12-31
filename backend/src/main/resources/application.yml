@@ -5,6 +5,11 @@ spring:
   application:
     name: jawais-chat-backend
 
+  servlet:
+    multipart:
+      max-file-size: 6MB
+      max-request-size: 6MB
+
   # Java 21 Virtual Threads: handles high concurrency without heavy OS thread overhead
   threads:
     virtual:
